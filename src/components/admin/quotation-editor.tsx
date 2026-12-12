@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { QUOTATION_STATUS_LABEL } from "@/lib/constants";
 import { convertQuotationAction, updateQuotationAction, type ActionState } from "@/app/admin/actions";
-import type { QuotationStatus } from "@prisma/client";
+import type { QuotationStatus } from "@/lib/db/schema";
 
 const initial: ActionState = { ok: false };
 

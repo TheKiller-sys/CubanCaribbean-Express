@@ -5,7 +5,7 @@ import { useCallback, useTransition } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AVAILABILITY_LABEL } from "@/lib/constants";
-import type { Availability } from "@prisma/client";
+import type { Availability } from "@/lib/db/schema";
 
 export type FilterOption = { value: string; label: string; count?: number };
 

@@ -1,23 +1,15 @@
 import type { MetadataRoute } from "next";
-import { prisma } from "@/lib/db";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
 import { env } from "@/lib/env";
+
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes = [
-    "",
-    "/empresa",
-    "/catalogo",
-    "/electrodomesticos",
-    "/alimentos",
-    "/logistica",
-    "/proveedores",
-    "/cobertura",
-    "/cotizacion",
-    "/noticias",
-    "/contacto",
-    "/preguntas-frecuentes",
-    "/privacidad",
-    "/terminos",
+    "", "/empresa", "/catalogo", "/electrodomesticos", "/alimentos", "/logistica",
+    "/proveedores", "/cobertura", "/cotizacion", "/noticias", "/contacto",
+    "/preguntas-frecuentes", "/privacidad", "/terminos",
   ].map((route) => ({
     url: `${env.appUrl}${route}`,
     lastModified: new Date(),
@@ -26,20 +18,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   try {
-    const [products, brands, articles] = await Promise.all([
-      prisma.product.findMany({ where: { isActive: true }, select: { slug: true, updatedAt: true } }),
-      prisma.brand.findMany({ where: { isActive: true }, select: { slug: true } }),
-      prisma.article.findMany({
-        where: { status: "PUBLISHED" },
-        select: { slug: true, updatedAt: true },
-      }),
-    ]);
+    const products = await db.select({ slug: schema.products.slug, updatedAt: schema.products.updatedAt })
+      .from(schema.products).where(eq(schema.products.isActive, true));
+    const brands = await db.select({ slug: schema.brands.slug })
+      .from(schema.brands).where(eq(schema.brands.isActive, true));
+    const articles = await db.select({ slug: schema.articles.slug, updatedAt: schema.articles.updatedAt })
+      .from(schema.articles).where(eq(schema.articles.status, "PUBLISHED"));
 
     return [
       ...staticRoutes,
       ...products.map((p) => ({
         url: `${env.appUrl}/productos/${p.slug}`,
-        lastModified: p.updatedAt,
+        lastModified: p.updatedAt ?? new Date(),
         changeFrequency: "weekly" as const,
         priority: 0.8,
       })),
@@ -50,7 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       })),
       ...articles.map((a) => ({
         url: `${env.appUrl}/noticias/${a.slug}`,
-        lastModified: a.updatedAt,
+        lastModified: a.updatedAt ?? new Date(),
         changeFrequency: "monthly" as const,
         priority: 0.6,
       })),

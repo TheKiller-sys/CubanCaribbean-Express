@@ -1,366 +1,208 @@
-import "server-only";
-
-import { prisma } from "@/lib/db";
+import { and, desc, eq, count, inArray } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
 import { QUOTATION_TRANSITIONS } from "@/lib/constants";
 import { makeReference } from "@/lib/utils";
-import type { QuotationStatus } from "@prisma/client";
+import type { QuotationStatus } from "@/lib/db/schema";
 
 export class DomainError extends Error {
-  constructor(
-    message: string,
-    public readonly code: string,
-    public readonly details?: Record<string, string>,
-  ) {
+  constructor(message: string, public readonly code: string, public readonly details?: Record<string, string>) {
     super(message);
   }
 }
 
 export type CreateQuotationInput = {
-  customerName: string;
-  email: string;
-  phone?: string;
+  customerName: string; email: string; phone?: string;
   customerType: "COMPANY" | "INDIVIDUAL" | "DISTRIBUTOR" | "RETAIL";
-  companyName?: string;
-  destination: string;
-  comments?: string;
+  companyName?: string; destination: string; comments?: string;
   sourceIp?: string | null;
   items: { productId?: string; sku?: string; quantity: number }[];
 };
 
-/**
- * Registra una solicitud de cotización. Los precios NO se confían al cliente:
- * el comercial los fija después, en la fase de revisión.
- */
 export async function createQuotationRequest(input: CreateQuotationInput) {
-  // Defensa en profundidad: el schema zod ya exige líneas, pero el servicio
-  // no debe aceptar cotizaciones vacías venga de donde venga la llamada.
-  if (!input.items.length) {
-    throw new DomainError(
-      "La solicitud debe incluir al menos un producto.",
-      "EMPTY_ITEMS",
-    );
-  }
+  if (!input.items.length) throw new DomainError("La solicitud debe incluir al menos un producto.", "EMPTY_ITEMS");
 
-  const productIds = input.items.map((i) => i.productId).filter((id): id is string => Boolean(id));
-
+  const productIds = input.items.map((i) => i.productId).filter(Boolean) as string[];
   const products = productIds.length
-    ? await prisma.product.findMany({
-        where: { id: { in: productIds }, isActive: true },
-        select: { id: true, sku: true, name: true, priceCents: true, isQuoteOnly: true },
-      })
+    ? await db.select().from(schema.products).where(and(eq(schema.products.isActive, true)))
     : [];
-
   const byId = new Map(products.map((p) => [p.id, p]));
 
   const lines = input.items.map((item) => {
-    const product = item.productId ? byId.get(item.productId) : undefined;
-    if (!product) {
-      throw new DomainError(
-        "Uno de los productos seleccionados no está disponible.",
-        "PRODUCT_UNAVAILABLE",
-      );
-    }
+    const p = item.productId ? byId.get(item.productId) : undefined;
+    if (!p) throw new DomainError("Uno de los productos seleccionados no está disponible.", "PRODUCT_UNAVAILABLE");
+    const unit = p.isQuoteOnly ? 0 : (p.priceCents ?? 0);
     return {
-      productId: product.id,
-      sku: product.sku,
-      description: product.name,
-      quantity: item.quantity,
-      unitPriceCents: product.isQuoteOnly ? 0 : (product.priceCents ?? 0),
-      lineTotalCents: product.isQuoteOnly ? 0 : (product.priceCents ?? 0) * item.quantity,
+      productId: p.id, sku: p.sku, description: p.name, quantity: item.quantity,
+      unitPriceCents: unit, lineTotalCents: unit * item.quantity,
     };
   });
 
-  const subtotal = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+  const subtotal = lines.reduce((s, l) => s + l.lineTotalCents, 0);
 
-  const customer = await prisma.customer.upsert({
-    where: { code: await resolveCustomerCode(input.email) },
-    create: {
+  const [existing] = await db.select().from(schema.customers).where(eq(schema.customers.email, input.email)).limit(1);
+  let customer;
+  if (existing) {
+    await db.update(schema.customers).set({
+      name: input.customerName,
+      phone: input.phone ?? existing.phone,
+      companyName: input.companyName ?? existing.companyName,
+      updatedAt: new Date(),
+    }).where(eq(schema.customers.id, existing.id));
+    customer = existing;
+  } else {
+    customer = (await db.insert(schema.customers).values({
       code: `CL-${Date.now().toString(36).toUpperCase()}`,
-      type: input.customerType,
-      status: "PROSPECT",
-      name: input.customerName,
-      companyName: input.companyName,
-      email: input.email,
-      phone: input.phone,
-      destinationCity: input.destination,
-      source: "WEBSITE",
-    },
-    update: {
-      name: input.customerName,
-      phone: input.phone ?? undefined,
-      companyName: input.companyName ?? undefined,
-    },
+      type: input.customerType, status: "PROSPECT",
+      name: input.customerName, companyName: input.companyName,
+      email: input.email, phone: input.phone,
+      destinationCity: input.destination, source: "WEBSITE",
+    }).returning())[0];
+  }
+
+  const quotation = (await db.insert(schema.quotations).values({
+    reference: makeReference("COT"), customerId: customer.id,
+    customerName: input.customerName, email: input.email, phone: input.phone,
+    customerType: input.customerType, companyName: input.companyName,
+    destination: input.destination, comments: input.comments,
+    sourceIp: input.sourceIp ?? null,
+    subtotalCents: subtotal, totalCents: subtotal, status: "RECEIVED",
+  }).returning())[0];
+
+  await db.insert(schema.quotationItems).values(lines.map((l) => ({ ...l, quotationId: quotation.id })));
+  await db.insert(schema.quotationEvents).values({
+    quotationId: quotation.id, toStatus: "RECEIVED", note: "Solicitud recibida desde el sitio web.",
+  });
+  await db.insert(schema.notifications).values({
+    audience: "ADMIN", title: `Nueva solicitud ${quotation.reference}`,
+    body: `${input.customerName} · ${lines.length} línea(s) · ${input.destination}`,
+    href: `/admin/cotizaciones/${quotation.id}`, level: "INFO",
+  });
+  await db.insert(schema.activities).values({
+    customerId: customer.id, type: "QUOTATION_REQUEST",
+    subject: `Solicitud ${quotation.reference}`, notes: input.comments ?? null,
   });
 
-  const quotation = await prisma.$transaction(async (tx) => {
-    const created = await tx.quotation.create({
-      data: {
-        reference: makeReference("COT"),
-        customerId: customer.id,
-        customerName: input.customerName,
-        email: input.email,
-        phone: input.phone,
-        customerType: input.customerType,
-        companyName: input.companyName,
-        destination: input.destination,
-        comments: input.comments,
-        sourceIp: input.sourceIp ?? null,
-        subtotalCents: subtotal,
-        totalCents: subtotal,
-        status: "RECEIVED",
-        items: { create: lines },
-        events: {
-          create: {
-            toStatus: "RECEIVED",
-            note: "Solicitud recibida desde el sitio web.",
-          },
-        },
-      },
-      include: { items: true },
-    });
-
-    await tx.notification.create({
-      data: {
-        audience: "ADMIN",
-        title: `Nueva solicitud ${created.reference}`,
-        body: `${input.customerName} · ${lines.length} línea(s) · ${input.destination}`,
-        href: `/admin/cotizaciones/${created.id}`,
-        level: "INFO",
-      },
-    });
-
-    await tx.activity.create({
-      data: {
-        customerId: customer.id,
-        type: "QUOTATION_REQUEST",
-        subject: `Solicitud ${created.reference}`,
-        notes: input.comments ?? null,
-      },
-    });
-
-    return created;
-  });
-
-  return { quotation, customer };
-}
-
-async function resolveCustomerCode(email: string) {
-  const existing = await prisma.customer.findFirst({ where: { email }, select: { code: true } });
-  return existing?.code ?? `CL-TMP-${Date.now().toString(36).toUpperCase()}`;
+  const items = await db.select().from(schema.quotationItems).where(eq(schema.quotationItems.quotationId, quotation.id));
+  return { quotation: { ...quotation, items }, customer };
 }
 
 export async function getQuotationDetail(id: string) {
-  return prisma.quotation.findUnique({
-    where: { id },
-    include: {
-      items: { include: { product: { select: { slug: true, sku: true, name: true } } } },
-      events: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
-      customer: { include: { contacts: true } },
-      assignedTo: { select: { id: true, name: true } },
-      orders: true,
-    },
-  });
+  const [q] = await db.select().from(schema.quotations).where(eq(schema.quotations.id, id)).limit(1);
+  if (!q) return null;
+
+  const rawItems = await db.select().from(schema.quotationItems).where(eq(schema.quotationItems.quotationId, id));
+  const productIds = rawItems.map((i) => i.productId).filter((v): v is string => Boolean(v));
+  const prods = productIds.length
+    ? await db.select({ id: schema.products.id, slug: schema.products.slug, sku: schema.products.sku, name: schema.products.name })
+        .from(schema.products).where(inArray(schema.products.id, productIds))
+    : [];
+  const prodById = new Map(prods.map((p) => [p.id, p]));
+  const items = rawItems.map((i) => ({ ...i, product: i.productId ? prodById.get(i.productId) ?? null : null }));
+
+  const rawEvents = await db.select().from(schema.quotationEvents).where(eq(schema.quotationEvents.quotationId, id)).orderBy(desc(schema.quotationEvents.createdAt));
+  const userIds = rawEvents.map((e) => e.userId).filter((v): v is string => Boolean(v));
+  const users = userIds.length
+    ? await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, userIds))
+    : [];
+  const userById = new Map(users.map((u) => [u.id, u]));
+  const events = rawEvents.map((e) => ({ ...e, user: e.userId ? userById.get(e.userId) ?? null : null }));
+
+  const orders = await db.select().from(schema.orders).where(eq(schema.orders.quotationId, id));
+  const assignedTo = q.assignedToId
+    ? (await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, q.assignedToId)).limit(1))[0] ?? null
+    : null;
+  return { ...q, items, events, orders, customer: null, assignedTo };
 }
 
-export async function listQuotations(params: {
-  status?: QuotationStatus;
-  q?: string;
-  page?: number;
-  perPage?: number;
-}) {
+export async function listQuotations(params: { status?: QuotationStatus; q?: string; page?: number; perPage?: number }) {
   const page = Math.max(params.page ?? 1, 1);
   const perPage = Math.min(params.perPage ?? 20, 100);
-
-  const where = {
-    ...(params.status ? { status: params.status } : {}),
-    ...(params.q
-      ? {
-          OR: [
-            { reference: { contains: params.q, mode: "insensitive" as const } },
-            { customerName: { contains: params.q, mode: "insensitive" as const } },
-            { email: { contains: params.q, mode: "insensitive" as const } },
-            { companyName: { contains: params.q, mode: "insensitive" as const } },
-          ],
-        }
-      : {}),
-  };
-
-  const [items, total] = await Promise.all([
-    prisma.quotation.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * perPage,
-      take: perPage,
-      include: {
-        _count: { select: { items: true } },
-        assignedTo: { select: { name: true } },
-      },
-    }),
-    prisma.quotation.count({ where }),
-  ]);
-
-  return { items, total, page, perPage, totalPages: Math.max(1, Math.ceil(total / perPage)) };
+  const conditions = [];
+  if (params.status) conditions.push(eq(schema.quotations.status, params.status));
+  const where = conditions.length ? and(...conditions) : undefined;
+  const rows = await db.select().from(schema.quotations).where(where).orderBy(desc(schema.quotations.createdAt)).limit(perPage).offset((page - 1) * perPage);
+  const [{ value: total }] = await db.select({ value: count() }).from(schema.quotations).where(where);
+  return { items: rows.map((q) => ({ ...q, _count: { items: 0 }, assignedTo: null })), total, page, perPage, totalPages: Math.max(1, Math.ceil(total / perPage)) };
 }
 
 export function assertTransition(from: QuotationStatus, to: QuotationStatus) {
   const allowed = QUOTATION_TRANSITIONS[from] ?? [];
-  if (!allowed.includes(to)) {
-    throw new DomainError(
-      `Transición no permitida: ${from} → ${to}.`,
-      "INVALID_TRANSITION",
-      { from, to },
-    );
-  }
+  if (!allowed.includes(to)) throw new DomainError(`Transición no permitida: ${from} → ${to}.`, "INVALID_TRANSITION", { from, to });
 }
 
 export type UpdateQuotationInput = {
-  quotationId: string;
-  user: { id: string; email: string };
-  status?: QuotationStatus;
-  internalNotes?: string;
-  validUntil?: string;
-  taxPercent?: number;
-  shippingCents?: number;
-  currency?: string;
-  prices?: Record<string, number>;
-  note?: string;
+  quotationId: string; user: { id: string; email: string };
+  status?: QuotationStatus; internalNotes?: string; validUntil?: string;
+  taxPercent?: number; shippingCents?: number; currency?: string;
+  prices?: Record<string, number>; note?: string;
 };
 
 export async function updateQuotation(input: UpdateQuotationInput) {
-  const current = await prisma.quotation.findUnique({
-    where: { id: input.quotationId },
-    include: { items: true },
-  });
+  const [current] = await db.select().from(schema.quotations).where(eq(schema.quotations.id, input.quotationId)).limit(1);
   if (!current) throw new DomainError("Cotización no encontrada.", "NOT_FOUND");
+  if (input.status && input.status !== current.status) assertTransition(current.status, input.status);
+
+  const items = await db.select().from(schema.quotationItems).where(eq(schema.quotationItems.quotationId, current.id));
+  let subtotal = current.subtotalCents;
+  if (input.prices) {
+    let computed = 0;
+    for (const it of items) {
+      const unit = input.prices[it.id];
+      if (unit !== undefined && unit !== it.unitPriceCents) {
+        await db.update(schema.quotationItems).set({ unitPriceCents: unit, lineTotalCents: unit * it.quantity }).where(eq(schema.quotationItems.id, it.id));
+      }
+      computed += (unit ?? it.unitPriceCents) * it.quantity;
+    }
+    subtotal = computed;
+  }
+  const taxCents = input.taxPercent === undefined ? current.taxCents : Math.round((subtotal * input.taxPercent) / 100);
+  const shippingCents = input.shippingCents ?? current.shippingCents;
+  const status = input.status ?? current.status;
+  const version = input.status && input.status !== current.status ? current.version + 1 : current.version;
+
+  await db.update(schema.quotations).set({
+    status, internalNotes: input.internalNotes ?? current.internalNotes,
+    validUntil: input.validUntil ? new Date(input.validUntil) : current.validUntil,
+    currency: input.currency ?? current.currency,
+    subtotalCents: subtotal, taxCents, shippingCents, totalCents: subtotal + taxCents + shippingCents,
+    version, updatedAt: new Date(),
+    ...(status === "QUOTED" && !current.assignedToId ? { assignedToId: input.user.id } : {}),
+  }).where(eq(schema.quotations.id, current.id));
 
   if (input.status && input.status !== current.status) {
-    assertTransition(current.status, input.status);
-  }
-
-  return prisma.$transaction(async (tx) => {
-    let subtotal = current.subtotalCents;
-
-    if (input.prices) {
-      let computed = 0;
-      for (const item of current.items) {
-        const unit = input.prices[item.id];
-        if (unit !== undefined && unit !== item.unitPriceCents) {
-          await tx.quotationItem.update({
-            where: { id: item.id },
-            data: { unitPriceCents: unit, lineTotalCents: unit * item.quantity },
-          });
-        }
-        const effective = unit ?? item.unitPriceCents;
-        computed += effective * item.quantity;
-      }
-      subtotal = computed;
-    }
-
-    // Si no se envía una tasa, se conserva el impuesto ya fijado: un cambio
-    // de estado no debe borrar los importes de una cotización emitida.
-    const taxCents =
-      input.taxPercent === undefined
-        ? current.taxCents
-        : Math.round((subtotal * input.taxPercent) / 100);
-    const shippingCents = input.shippingCents ?? current.shippingCents;
-
-    const updated = await tx.quotation.update({
-      where: { id: current.id },
-      data: {
-        status: input.status ?? current.status,
-        internalNotes: input.internalNotes ?? current.internalNotes,
-        validUntil: input.validUntil ? new Date(input.validUntil) : current.validUntil,
-        currency: input.currency ?? current.currency,
-        subtotalCents: subtotal,
-        taxCents,
-        shippingCents,
-        totalCents: subtotal + taxCents + shippingCents,
-        version: input.status && input.status !== current.status ? current.version + 1 : current.version,
-        ...(input.status === "QUOTED" && !current.assignedToId
-          ? { assignedToId: input.user.id }
-          : {}),
-      },
+    await db.insert(schema.quotationEvents).values({
+      quotationId: current.id, fromStatus: current.status, toStatus: input.status,
+      note: input.note ?? null, userId: input.user.id,
     });
-
-    if (input.status && input.status !== current.status) {
-      await tx.quotationEvent.create({
-        data: {
-          quotationId: current.id,
-          fromStatus: current.status,
-          toStatus: input.status,
-          note: input.note ?? null,
-          userId: input.user.id,
-        },
-      });
-    }
-
-    return updated;
-  });
+  }
+  const [updated] = await db.select().from(schema.quotations).where(eq(schema.quotations.id, current.id));
+  return updated;
 }
 
-/** Convierte una cotización aceptada en pedido, en una única transacción. */
-export async function convertQuotationToOrder(params: {
-  quotationId: string;
-  userId: string;
-}) {
-  const quotation = await prisma.quotation.findUnique({
-    where: { id: params.quotationId },
-    include: { items: true, orders: true },
+export async function convertQuotationToOrder(params: { quotationId: string; userId: string }) {
+  const [q] = await db.select().from(schema.quotations).where(eq(schema.quotations.id, params.quotationId)).limit(1);
+  if (!q) throw new DomainError("Cotización no encontrada.", "NOT_FOUND");
+  if (q.status !== "ACCEPTED") throw new DomainError("Solo se pueden convertir cotizaciones aceptadas.", "INVALID_STATE");
+  const existing = await db.select().from(schema.orders).where(eq(schema.orders.quotationId, q.id));
+  if (existing.length) throw new DomainError("La cotización ya tiene un pedido asociado.", "ALREADY_CONVERTED");
+  if (!q.customerId) throw new DomainError("La cotización no tiene cliente asociado.", "MISSING_CUSTOMER");
+
+  const items = await db.select().from(schema.quotationItems).where(eq(schema.quotationItems.quotationId, q.id));
+  const order = (await db.insert(schema.orders).values({
+    reference: makeReference("PED"), quotationId: q.id, customerId: q.customerId,
+    status: "CONFIRMED", currency: q.currency, totalCents: q.totalCents,
+    confirmedAt: new Date(),
+  }).returning())[0];
+
+  await db.insert(schema.orderItems).values(items.map((i) => ({
+    orderId: order.id, productId: i.productId, description: i.description,
+    quantity: i.quantity, unitPriceCents: i.unitPriceCents,
+  })));
+  await db.update(schema.quotations).set({ status: "CONVERTED", version: q.version + 1 }).where(eq(schema.quotations.id, q.id));
+  await db.insert(schema.quotationEvents).values({
+    quotationId: q.id, fromStatus: q.status, toStatus: "CONVERTED",
+    note: `Pedido ${order.reference} creado.`, userId: params.userId,
   });
-  if (!quotation) throw new DomainError("Cotización no encontrada.", "NOT_FOUND");
-  if (quotation.status !== "ACCEPTED") {
-    throw new DomainError("Solo se pueden convertir cotizaciones aceptadas.", "INVALID_STATE");
-  }
-  if (quotation.orders.length > 0) {
-    throw new DomainError("La cotización ya tiene un pedido asociado.", "ALREADY_CONVERTED");
-  }
-  if (!quotation.customerId) {
-    throw new DomainError("La cotización no tiene cliente asociado.", "MISSING_CUSTOMER");
-  }
-
-  const order = await prisma.$transaction(async (tx) => {
-    const created = await tx.order.create({
-      data: {
-        reference: makeReference("PED"),
-        quotationId: quotation.id,
-        customerId: quotation.customerId!,
-        status: "CONFIRMED",
-        currency: quotation.currency,
-        totalCents: quotation.totalCents,
-        confirmedAt: new Date(),
-        items: {
-          create: quotation.items.map((item) => ({
-            productId: item.productId,
-            description: item.description,
-            quantity: item.quantity,
-            unitPriceCents: item.unitPriceCents,
-          })),
-        },
-      },
-    });
-
-    await tx.quotation.update({
-      where: { id: quotation.id },
-      data: { status: "CONVERTED", version: quotation.version + 1 },
-    });
-
-    await tx.quotationEvent.create({
-      data: {
-        quotationId: quotation.id,
-        fromStatus: quotation.status,
-        toStatus: "CONVERTED",
-        note: `Pedido ${created.reference} creado.`,
-        userId: params.userId,
-      },
-    });
-
-    await tx.customer.update({
-      where: { id: quotation.customerId! },
-      data: { status: "ACTIVE" },
-    });
-
-    return created;
-  });
-
+  await db.update(schema.customers).set({ status: "ACTIVE" }).where(eq(schema.customers.id, q.customerId));
   return order;
 }

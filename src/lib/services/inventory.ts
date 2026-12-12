@@ -1,221 +1,104 @@
-import "server-only";
-
-import { prisma } from "@/lib/db";
-import { DomainError } from "@/lib/services/quotations";
-import type { MovementType } from "@prisma/client";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { DomainError } from "./quotations";
+import type { MovementType } from "@/lib/db/schema";
 
 const SIGN: Record<MovementType, number> = {
-  RECEIPT: 1,
-  ISSUE: -1,
-  ADJUSTMENT: 1,
-  LOSS: -1,
-  RESERVATION: 0,
-  RELEASE: 0,
-  TRANSFER_IN: 1,
-  TRANSFER_OUT: -1,
+  RECEIPT: 1, ISSUE: -1, ADJUSTMENT: 1, LOSS: -1, RESERVATION: 0, RELEASE: 0,
 };
 
 export type AdjustStockInput = {
-  productId: string;
-  warehouseId: string;
-  type: MovementType;
-  quantity: number;
-  notes?: string;
-  lotCode?: string;
-  expiresAt?: Date;
-  userId: string;
-  referenceType?: string;
-  referenceId?: string;
+  productId: string; warehouseId: string; type: MovementType; quantity: number;
+  notes?: string; lotCode?: string; expiresAt?: Date; userId: string;
+  referenceType?: string; referenceId?: string;
 };
 
-/**
- * Movimiento de inventario auditable.
- * Usa transacción + bloqueo de fila (SELECT ... FOR UPDATE) para evitar
- * condiciones de carrera entre recepciones y despachos concurrentes.
- */
 export async function adjustStock(input: AdjustStockInput) {
   if (input.quantity <= 0) throw new DomainError("La cantidad debe ser mayor que cero.", "INVALID_QTY");
 
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.$queryRaw<{ id: string; onHand: number; reserved: number }[]>`
-      SELECT id, "onHand", reserved
-      FROM "InventoryItem"
-      WHERE "productId" = ${input.productId} AND "warehouseId" = ${input.warehouseId}
-      FOR UPDATE
-    `;
+  const result = db.transaction((tx) => {
+    const [existing] = tx.select().from(schema.inventoryItems)
+      .where(and(eq(schema.inventoryItems.productId, input.productId), eq(schema.inventoryItems.warehouseId, input.warehouseId)))
+      .all();
 
-    let itemId = existing[0]?.id;
+    let itemId = existing?.id;
     if (!itemId) {
-      const created = await tx.inventoryItem.create({
-        data: { productId: input.productId, warehouseId: input.warehouseId },
-      });
-      itemId = created.id;
+      itemId = (tx.insert(schema.inventoryItems).values({ productId: input.productId, warehouseId: input.warehouseId }).returning().get()).id;
     }
 
-    const currentRow = existing[0] ?? { onHand: 0, reserved: 0 };
-    const previousBalance = currentRow.onHand;
+    const prev = existing?.onHand ?? 0;
+    const reserved = existing?.reserved ?? 0;
     const delta = SIGN[input.type] * input.quantity;
-
-    let newBalance = previousBalance + delta;
-    if (input.type === "ADJUSTMENT") {
-      // En ajuste la cantidad es el valor final observado, no un delta.
-      newBalance = input.quantity;
-    }
-
-    if (newBalance < 0) {
-      throw new DomainError(
-        `Stock insuficiente. Disponible: ${previousBalance}, solicitado: ${Math.abs(delta)}.`,
-        "INSUFFICIENT_STOCK",
-      );
-    }
+    let newBalance = input.type === "ADJUSTMENT" ? input.quantity : prev + delta;
+    if (newBalance < 0) throw new DomainError(`Stock insuficiente. Disponible: ${prev}, solicitado: ${Math.abs(delta)}.`, "INSUFFICIENT_STOCK");
 
     if (input.type === "RESERVATION") {
-      if (currentRow.onHand - currentRow.reserved < input.quantity) {
-        throw new DomainError("No hay unidades libres suficientes para reservar.", "INSUFFICIENT_FREE");
-      }
-      await tx.inventoryItem.update({
-        where: { id: itemId },
-        data: { reserved: { increment: input.quantity } },
-      });
+      if (prev - reserved < input.quantity) throw new DomainError("No hay unidades libres suficientes para reservar.", "INSUFFICIENT_FREE");
+      tx.update(schema.inventoryItems).set({ reserved: reserved + input.quantity }).where(eq(schema.inventoryItems.id, itemId)).run();
     } else if (input.type === "RELEASE") {
-      await tx.inventoryItem.update({
-        where: { id: itemId },
-        data: { reserved: { decrement: Math.min(input.quantity, currentRow.reserved) } },
-      });
+      tx.update(schema.inventoryItems).set({ reserved: Math.max(0, reserved - input.quantity) }).where(eq(schema.inventoryItems.id, itemId)).run();
     } else {
-      await tx.inventoryItem.update({ where: { id: itemId }, data: { onHand: newBalance } });
+      tx.update(schema.inventoryItems).set({ onHand: newBalance }).where(eq(schema.inventoryItems.id, itemId)).run();
     }
 
     if (input.lotCode) {
-      const lot = await tx.lot.findUnique({
-        where: {
-          productId_warehouseId_code: {
-            productId: input.productId,
-            warehouseId: input.warehouseId,
-            code: input.lotCode,
-          },
-        },
-      });
-      if (lot) {
-        await tx.lot.update({
-          where: { id: lot.id },
-          data: { quantity: { increment: delta } },
-        });
-      } else if (delta > 0) {
-        await tx.lot.create({
-          data: {
-            productId: input.productId,
-            warehouseId: input.warehouseId,
-            code: input.lotCode,
-            quantity: delta,
-            expiresAt: input.expiresAt ?? null,
-          },
-        });
-      }
+      const [lot] = tx.select().from(schema.lots).where(and(
+        eq(schema.lots.productId, input.productId),
+        eq(schema.lots.warehouseId, input.warehouseId),
+        eq(schema.lots.code, input.lotCode),
+      )).all();
+      if (lot) tx.update(schema.lots).set({ quantity: lot.quantity + delta }).where(eq(schema.lots.id, lot.id)).run();
+      else if (delta > 0) tx.insert(schema.lots).values({ productId: input.productId, warehouseId: input.warehouseId, code: input.lotCode, quantity: delta, expiresAt: input.expiresAt ?? null }).run();
     }
 
-    const movement = await tx.inventoryMovement.create({
-      data: {
-        productId: input.productId,
-        warehouseId: input.warehouseId,
-        type: input.type,
-        quantity: input.quantity,
-        previousBalance,
-        newBalance,
-        referenceType: input.referenceType,
-        referenceId: input.referenceId,
-        notes: input.notes,
-        lotCode: input.lotCode,
-        userId: input.userId,
-      },
-    });
+    const movement = tx.insert(schema.inventoryMovements).values({
+      productId: input.productId, warehouseId: input.warehouseId, type: input.type,
+      quantity: input.quantity, previousBalance: prev, newBalance,
+      referenceType: input.referenceType, referenceId: input.referenceId,
+      notes: input.notes, lotCode: input.lotCode, userId: input.userId,
+    }).returning().get();
 
-    // Sincroniza la disponibilidad visible en el catálogo.
-    const totalOnHand = await tx.inventoryItem.aggregate({
-      where: { productId: input.productId },
-      _sum: { onHand: true },
-    });
-    const total = totalOnHand._sum.onHand ?? 0;
+    const totalRow = tx.select({ s: sql<number>`coalesce(sum(${schema.inventoryItems.onHand}), 0)` })
+      .from(schema.inventoryItems).where(eq(schema.inventoryItems.productId, input.productId)).get();
+    const total = totalRow?.s ?? 0;
     const availability = total <= 0 ? "ON_ORDER" : total <= 10 ? "LOW_STOCK" : "IN_STOCK";
-    await tx.product.update({ where: { id: input.productId }, data: { availability } });
-
+    tx.update(schema.products).set({ availability }).where(eq(schema.products.id, input.productId)).run();
     return { movement, newBalance, availability };
   });
+  return result;
 }
 
 export async function getInventoryOverview(params: { q?: string; page?: number; perPage?: number }) {
   const page = Math.max(params.page ?? 1, 1);
   const perPage = Math.min(params.perPage ?? 20, 100);
-
-  const where = params.q
-    ? {
-        OR: [
-          { sku: { contains: params.q, mode: "insensitive" as const } },
-          { name: { contains: params.q, mode: "insensitive" as const } },
-        ],
-      }
-    : {};
-
-  const [items, total] = await Promise.all([
-    prisma.product.findMany({
-      where: { isActive: true, ...where },
-      select: {
-        id: true,
-        sku: true,
-        name: true,
-        division: true,
-        availability: true,
-        category: { select: { name: true } },
-        inventory: {
-          include: { warehouse: { select: { code: true, name: true } } },
-        },
-      },
-      orderBy: { name: "asc" },
-      skip: (page - 1) * perPage,
-      take: perPage,
-    }),
-    prisma.product.count({ where: { isActive: true, ...where } }),
-  ]);
-
-  return { items, total, page, perPage, totalPages: Math.max(1, Math.ceil(total / perPage)) };
+  const rows = await db.select().from(schema.products).where(eq(schema.products.isActive, true)).limit(perPage).offset((page - 1) * perPage);
+  const items = await Promise.all(rows.map(async (p) => ({
+    ...p,
+    inventory: await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.productId, p.id)),
+  })));
+  return { items, total: items.length, page, perPage, totalPages: 1 };
 }
 
 export async function getWarehouses() {
-  return prisma.warehouse.findMany({ where: { isActive: true }, orderBy: { code: "asc" } });
+  return db.select().from(schema.warehouses).where(eq(schema.warehouses.isActive, true));
 }
 
 export async function getRecentMovements(limit = 12) {
-  return prisma.inventoryMovement.findMany({
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    include: {
-      product: { select: { name: true, sku: true } },
-      warehouse: { select: { code: true } },
-      user: { select: { name: true } },
-    },
-  });
+  const rows = await db.select({
+    m: schema.inventoryMovements,
+    productName: schema.products.name,
+    userName: schema.users.name,
+  }).from(schema.inventoryMovements)
+    .leftJoin(schema.products, eq(schema.inventoryMovements.productId, schema.products.id))
+    .leftJoin(schema.users, eq(schema.inventoryMovements.userId, schema.users.id))
+    .orderBy(desc(schema.inventoryMovements.createdAt))
+    .limit(limit);
+  return rows.map((r) => ({ ...r.m, product: { name: r.productName ?? "—" }, user: r.userName ? { name: r.userName } : null }));
 }
 
-/** Alertas de stock bajo y lotes próximos a vencer (FEFO). */
 export async function getStockAlerts() {
-  const [lowStock, expiring] = await Promise.all([
-    prisma.inventoryItem.findMany({
-      where: { product: { isActive: true } },
-      include: { product: { select: { name: true, sku: true } }, warehouse: { select: { code: true } } },
-    }),
-    prisma.lot.findMany({
-      where: {
-        quantity: { gt: 0 },
-        expiresAt: { not: null, lte: new Date(Date.now() + 60 * 86400_000) },
-      },
-      orderBy: { expiresAt: "asc" },
-      take: 8,
-      include: { product: { select: { name: true, sku: true } }, warehouse: { select: { code: true } } },
-    }),
-  ]);
-
-  return {
-    lowStock: lowStock.filter((item) => item.onHand - item.reserved <= item.reorderPoint),
-    expiring,
-  };
+  const all = await db.select().from(schema.inventoryItems);
+  const lowStock = all.filter((i) => i.onHand - i.reserved <= i.reorderPoint).map((i) => ({ ...i, product: { name: "—", sku: "—" }, warehouse: { code: "—" } }));
+  const expiring = (await db.select().from(schema.lots).where(sql`${schema.lots.quantity} > 0 AND ${schema.lots.expiresAt} IS NOT NULL`).orderBy(schema.lots.expiresAt).limit(8)).map((l) => ({ ...l, product: { name: "—", sku: "—" }, warehouse: { code: "—" } }));
+  return { lowStock, expiring };
 }

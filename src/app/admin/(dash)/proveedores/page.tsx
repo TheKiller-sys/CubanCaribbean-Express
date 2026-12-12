@@ -1,8 +1,9 @@
+import { asc, desc } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { prisma } from "@/lib/db";
+import { db, schema } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
 import { requirePermission } from "@/lib/auth/session";
 
@@ -17,14 +18,8 @@ const STATUS: Record<string, { label: string; tone: "neutral" | "success" | "war
 
 export default async function SuppliersPage() {
   await requirePermission("suppliers:read");
-
-  const [suppliers, inquiries] = await Promise.all([
-    prisma.supplier.findMany({
-      orderBy: { name: "asc" },
-      include: { _count: { select: { products: true, shipments: true } } },
-    }),
-    prisma.supplierInquiry.findMany({ orderBy: { createdAt: "desc" }, take: 15 }),
-  ]);
+  const suppliers = await db.select().from(schema.suppliers).orderBy(asc(schema.suppliers.name));
+  const inquiries = await db.select().from(schema.supplierInquiries).orderBy(desc(schema.supplierInquiries.createdAt)).limit(15);
 
   return (
     <div className="space-y-5">
@@ -34,7 +29,6 @@ export default async function SuppliersPage() {
           Homologación documental y propuestas recibidas desde el sitio público.
         </p>
       </div>
-
       <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
         <div>
           {suppliers.length === 0 ? (
@@ -43,14 +37,7 @@ export default async function SuppliersPage() {
             <div className="overflow-hidden rounded-xl border border-silver-200 bg-white">
               <Table>
                 <THead>
-                  <TR>
-                    <TH>Código</TH>
-                    <TH>Proveedor</TH>
-                    <TH>País</TH>
-                    <TH className="text-right">Productos</TH>
-                    <TH className="text-right">Envíos</TH>
-                    <TH>Estado</TH>
-                  </TR>
+                  <TR><TH>Código</TH><TH>Proveedor</TH><TH>País</TH><TH>Estado</TH></TR>
                 </THead>
                 <TBody>
                   {suppliers.map((supplier) => (
@@ -58,13 +45,9 @@ export default async function SuppliersPage() {
                       <TD className="font-mono text-[0.6875rem] text-silver-500">{supplier.code}</TD>
                       <TD>
                         <p className="font-medium text-navy-900">{supplier.name}</p>
-                        <p className="text-[0.6875rem] text-silver-500">
-                          {supplier.productSummary ?? "Sin resumen"}
-                        </p>
+                        <p className="text-[0.6875rem] text-silver-500">{supplier.productSummary ?? "Sin resumen"}</p>
                       </TD>
                       <TD className="text-silver-600">{supplier.country}</TD>
-                      <TD className="text-right">{supplier._count.products}</TD>
-                      <TD className="text-right">{supplier._count.shipments}</TD>
                       <TD>
                         <Badge tone={STATUS[supplier.status]?.tone ?? "neutral"}>
                           {STATUS[supplier.status]?.label ?? supplier.status}
@@ -77,14 +60,11 @@ export default async function SuppliersPage() {
             </div>
           )}
         </div>
-
         <Card>
           <CardHeader title="Propuestas recibidas" description="Formulario público de proveedores" />
           <CardBody className="space-y-3">
             {inquiries.length === 0 ? (
-              <p className="py-4 text-center text-[0.8125rem] text-silver-500">
-                Sin propuestas todavía.
-              </p>
+              <p className="py-4 text-center text-[0.8125rem] text-silver-500">Sin propuestas todavía.</p>
             ) : (
               inquiries.map((inquiry) => (
                 <div key={inquiry.id} className="rounded-md border border-silver-200 p-3">

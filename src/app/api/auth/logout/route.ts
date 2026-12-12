@@ -6,8 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   await destroySession();
-  const url = new URL("/admin/login", process.env.APP_URL ?? "http://localhost:3000");
-  return NextResponse.redirect(url);
+  return NextResponse.redirect(new URL("/admin/login", process.env.APP_URL ?? "http://localhost:3000"));
 }
 
 export async function POST() {

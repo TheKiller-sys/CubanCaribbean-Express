@@ -1,7 +1,23 @@
-import "server-only";
+import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import type { Availability, Division } from "@/lib/db/schema";
 
-import { prisma } from "@/lib/db";
-import type { Availability, Division, Prisma } from "@prisma/client";
+export type ProductCardData = {
+  id: string;
+  slug: string;
+  sku: string;
+  name: string;
+  shortDescription: string;
+  division: "APPLIANCE" | "FOOD";
+  availability: "IN_STOCK" | "LOW_STOCK" | "IN_TRANSIT" | "ON_ORDER" | "DISCONTINUED";
+  priceCents: number | null;
+  currency: string;
+  isQuoteOnly: boolean;
+  isFeatured: boolean;
+  category: { name: string; slug: string };
+  brand: { name: string; slug: string } | null;
+  images: { url: string; alt: string | null }[];
+};
 
 export type CatalogFilters = {
   q?: string;
@@ -10,91 +26,98 @@ export type CatalogFilters = {
   brand?: string;
   availability?: Availability;
   featured?: boolean;
-  minPrice?: number;
-  maxPrice?: number;
   sort?: "relevance" | "name-asc" | "name-desc" | "price-asc" | "price-desc" | "newest";
   page?: number;
   perPage?: number;
 };
 
-export const PRODUCT_CARD_SELECT = {
-  id: true,
-  slug: true,
-  sku: true,
-  name: true,
-  shortDescription: true,
-  division: true,
-  availability: true,
-  priceCents: true,
-  currency: true,
-  isQuoteOnly: true,
-  isFeatured: true,
-  category: { select: { name: true, slug: true } },
-  brand: { select: { name: true, slug: true } },
-  images: { select: { url: true, alt: true }, orderBy: { sortOrder: "asc" }, take: 1 },
-} satisfies Prisma.ProductSelect;
+function buildWhere(f: CatalogFilters) {
+  const w = [eq(schema.products.isActive, true)];
+  if (f.division) w.push(eq(schema.products.division, f.division));
+  if (f.category) w.push(eq(schema.categories.slug, f.category));
+  if (f.brand) w.push(eq(schema.brands.slug, f.brand));
+  if (f.availability) w.push(eq(schema.products.availability, f.availability));
+  if (f.featured) w.push(eq(schema.products.isFeatured, true));
+  if (f.q) {
+    const q = `%${f.q}%`;
+    w.push(
+      or(
+        ilike(schema.products.name, q),
+        ilike(schema.products.sku, q),
+        ilike(schema.products.shortDescription, q),
+        ilike(schema.brands.name, q),
+        ilike(schema.categories.name, q),
+      )!,
+    );
+  }
+  return and(...w);
+}
 
-export type ProductCardData = Prisma.ProductGetPayload<{ select: typeof PRODUCT_CARD_SELECT }>;
-
-function orderBy(sort: CatalogFilters["sort"]): Prisma.ProductOrderByWithRelationInput[] {
+function orderBy(sort: CatalogFilters["sort"]) {
   switch (sort) {
-    case "name-asc":
-      return [{ name: "asc" }];
-    case "name-desc":
-      return [{ name: "desc" }];
-    case "price-asc":
-      return [{ priceCents: "asc" }];
-    case "price-desc":
-      return [{ priceCents: "desc" }];
-    case "newest":
-      return [{ createdAt: "desc" }];
-    default:
-      return [{ isFeatured: "desc" }, { name: "asc" }];
+    case "name-asc": return [asc(schema.products.name)];
+    case "name-desc": return [desc(schema.products.name)];
+    case "price-asc": return [asc(schema.products.priceCents)];
+    case "price-desc": return [desc(schema.products.priceCents)];
+    case "newest": return [desc(schema.products.createdAt)];
+    default: return [desc(schema.products.isFeatured), asc(schema.products.name)];
   }
 }
 
 export async function listProducts(filters: CatalogFilters) {
   const perPage = Math.min(Math.max(filters.perPage ?? 12, 1), 48);
   const page = Math.max(filters.page ?? 1, 1);
+  const where = buildWhere(filters);
 
-  const where: Prisma.ProductWhereInput = {
-    isActive: true,
-    ...(filters.division ? { division: filters.division } : {}),
-    ...(filters.category ? { category: { slug: filters.category } } : {}),
-    ...(filters.brand ? { brand: { slug: filters.brand } } : {}),
-    ...(filters.availability ? { availability: filters.availability } : {}),
-    ...(filters.featured ? { isFeatured: true } : {}),
-    ...(filters.minPrice || filters.maxPrice
-      ? {
-          priceCents: {
-            ...(filters.minPrice ? { gte: filters.minPrice * 100 } : {}),
-            ...(filters.maxPrice ? { lte: filters.maxPrice * 100 } : {}),
-          },
-        }
-      : {}),
-    ...(filters.q
-      ? {
-          OR: [
-            { name: { contains: filters.q, mode: "insensitive" } },
-            { sku: { contains: filters.q, mode: "insensitive" } },
-            { shortDescription: { contains: filters.q, mode: "insensitive" } },
-            { brand: { is: { name: { contains: filters.q, mode: "insensitive" } } } },
-            { category: { is: { name: { contains: filters.q, mode: "insensitive" } } } },
-          ],
-        }
-      : {}),
-  };
+  const rows = await db
+    .select({
+      id: schema.products.id,
+      slug: schema.products.slug,
+      sku: schema.products.sku,
+      name: schema.products.name,
+      shortDescription: schema.products.shortDescription,
+      division: schema.products.division,
+      availability: schema.products.availability,
+      priceCents: schema.products.priceCents,
+      currency: schema.products.currency,
+      isQuoteOnly: schema.products.isQuoteOnly,
+      isFeatured: schema.products.isFeatured,
+      categoryName: schema.categories.name,
+      categorySlug: schema.categories.slug,
+      brandName: schema.brands.name,
+      brandSlug: schema.brands.slug,
+    })
+    .from(schema.products)
+    .innerJoin(schema.categories, eq(schema.products.categoryId, schema.categories.id))
+    .leftJoin(schema.brands, eq(schema.products.brandId, schema.brands.id))
+    .where(where)
+    .orderBy(...orderBy(filters.sort))
+    .limit(perPage)
+    .offset((page - 1) * perPage);
 
-  const [items, total] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      select: PRODUCT_CARD_SELECT,
-      orderBy: orderBy(filters.sort),
-      skip: (page - 1) * perPage,
-      take: perPage,
-    }),
-    prisma.product.count({ where }),
-  ]);
+  const [{ value: total }] = await db
+    .select({ value: count() })
+    .from(schema.products)
+    .innerJoin(schema.categories, eq(schema.products.categoryId, schema.categories.id))
+    .leftJoin(schema.brands, eq(schema.products.brandId, schema.brands.id))
+    .where(where);
+
+  const items: ProductCardData[] = rows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    sku: r.sku,
+    name: r.name,
+    shortDescription: r.shortDescription,
+    division: r.division,
+    availability: r.availability,
+    priceCents: r.priceCents,
+    currency: r.currency,
+    isQuoteOnly: r.isQuoteOnly,
+    isFeatured: r.isFeatured,
+    category: { name: r.categoryName, slug: r.categorySlug },
+    brand: r.brandName ? { name: r.brandName, slug: r.brandSlug! } : null,
+    images: [],
+  }));
 
   return {
     items,
@@ -106,92 +129,155 @@ export async function listProducts(filters: CatalogFilters) {
 }
 
 export async function getProductBySlug(slug: string) {
-  return prisma.product.findFirst({
-    where: { slug, isActive: true },
-    include: {
-      category: true,
-      brand: true,
-      images: { orderBy: { sortOrder: "asc" } },
-      variants: { orderBy: { isDefault: "desc" } },
-      supplier: { select: { name: true, country: true, status: true } },
-      inventory: { include: { warehouse: true } },
-      lots: { where: { quantity: { gt: 0 } }, orderBy: { expiresAt: "asc" }, take: 5 },
-    },
-  });
+  const [p] = await db
+    .select()
+    .from(schema.products)
+    .where(and(eq(schema.products.slug, slug), eq(schema.products.isActive, true)))
+    .limit(1);
+  if (!p) return null;
+  const [category] = await db.select().from(schema.categories).where(eq(schema.categories.id, p.categoryId));
+  const [brand] = p.brandId ? await db.select().from(schema.brands).where(eq(schema.brands.id, p.brandId)) : [null];
+  const images = await db.select().from(schema.productImages).where(eq(schema.productImages.productId, p.id)).orderBy(asc(schema.productImages.sortOrder));
+  const inventory = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.productId, p.id));
+  return { ...p, category, brand, images, inventory, variants: [], lots: [], supplier: null };
 }
 
-export async function getRelatedProducts(productId: string, categoryId: string, limit = 4) {
-  return prisma.product.findMany({
-    where: { isActive: true, categoryId, id: { not: productId } },
-    select: PRODUCT_CARD_SELECT,
-    take: limit,
-    orderBy: { isFeatured: "desc" },
-  });
+export async function getRelatedProducts(productId: string, categoryId: string, limit = 4): Promise<ProductCardData[]> {
+  const rows = await db
+    .select({
+      id: schema.products.id, slug: schema.products.slug, sku: schema.products.sku,
+      name: schema.products.name, shortDescription: schema.products.shortDescription,
+      division: schema.products.division, availability: schema.products.availability,
+      priceCents: schema.products.priceCents, currency: schema.products.currency,
+      isQuoteOnly: schema.products.isQuoteOnly, isFeatured: schema.products.isFeatured,
+      categoryName: schema.categories.name, categorySlug: schema.categories.slug,
+      brandName: schema.brands.name, brandSlug: schema.brands.slug,
+    })
+    .from(schema.products)
+    .innerJoin(schema.categories, eq(schema.products.categoryId, schema.categories.id))
+    .leftJoin(schema.brands, eq(schema.products.brandId, schema.brands.id))
+    .where(and(
+      eq(schema.products.categoryId, categoryId),
+      eq(schema.products.isActive, true),
+      sql`${schema.products.id} <> ${productId}`,
+    ))
+    .orderBy(desc(schema.products.isFeatured))
+    .limit(limit);
+
+  return rows.map((r) => ({
+    id: r.id, slug: r.slug, sku: r.sku, name: r.name,
+    shortDescription: r.shortDescription, division: r.division,
+    availability: r.availability, priceCents: r.priceCents,
+    currency: r.currency, isQuoteOnly: r.isQuoteOnly, isFeatured: r.isFeatured,
+    category: { name: r.categoryName, slug: r.categorySlug },
+    brand: r.brandName ? { name: r.brandName, slug: r.brandSlug! } : null,
+    images: [],
+  }));
 }
 
 export async function getCategories(division?: Division) {
-  return prisma.category.findMany({
-    where: { isActive: true, ...(division ? { division } : {}) },
-    orderBy: [{ division: "asc" }, { sortOrder: "asc" }],
-    include: { _count: { select: { products: { where: { isActive: true } } } } },
-  });
+  const where = division
+    ? and(eq(schema.categories.isActive, true), eq(schema.categories.division, division))
+    : eq(schema.categories.isActive, true);
+  const rows = await db.select().from(schema.categories).where(where).orderBy(asc(schema.categories.division), asc(schema.categories.sortOrder));
+  const counts = await db
+    .select({ categoryId: schema.products.categoryId, c: count() })
+    .from(schema.products)
+    .where(eq(schema.products.isActive, true))
+    .groupBy(schema.products.categoryId);
+  const map = new Map(counts.map((r) => [r.categoryId, r.c]));
+  return rows.map((c) => ({ ...c, _count: { products: map.get(c.id) ?? 0 } }));
 }
 
 export async function getBrands() {
-  return prisma.brand.findMany({
-    where: { isActive: true },
-    orderBy: { name: "asc" },
-    include: { _count: { select: { products: { where: { isActive: true } } } } },
-  });
+  const rows = await db.select().from(schema.brands).where(eq(schema.brands.isActive, true)).orderBy(asc(schema.brands.name));
+  const counts = await db
+    .select({ brandId: schema.products.brandId, c: count() })
+    .from(schema.products)
+    .where(eq(schema.products.isActive, true))
+    .groupBy(schema.products.brandId);
+  const map = new Map(counts.map((r) => [r.brandId!, r.c]));
+  return rows.map((b) => ({ ...b, _count: { products: map.get(b.id) ?? 0 } }));
 }
 
 export async function getBrandBySlug(slug: string) {
-  return prisma.brand.findUnique({
-    where: { slug },
-    include: {
-      products: {
-        where: { isActive: true },
-        select: PRODUCT_CARD_SELECT,
-        take: 24,
-      },
-    },
-  });
+  const [brand] = await db.select().from(schema.brands).where(eq(schema.brands.slug, slug)).limit(1);
+  if (!brand) return null;
+  const products = await getProductsByBrandId(brand.id, 24);
+  return { ...brand, products };
 }
 
-export async function getFeaturedProducts(limit = 6) {
-  return prisma.product.findMany({
-    where: { isActive: true, isFeatured: true },
-    select: PRODUCT_CARD_SELECT,
-    take: limit,
-    orderBy: { updatedAt: "desc" },
-  });
+async function getProductsByBrandId(brandId: string, limit: number): Promise<ProductCardData[]> {
+  const rows = await db
+    .select({
+      id: schema.products.id, slug: schema.products.slug, sku: schema.products.sku,
+      name: schema.products.name, shortDescription: schema.products.shortDescription,
+      division: schema.products.division, availability: schema.products.availability,
+      priceCents: schema.products.priceCents, currency: schema.products.currency,
+      isQuoteOnly: schema.products.isQuoteOnly, isFeatured: schema.products.isFeatured,
+      categoryName: schema.categories.name, categorySlug: schema.categories.slug,
+      brandName: schema.brands.name, brandSlug: schema.brands.slug,
+    })
+    .from(schema.products)
+    .innerJoin(schema.categories, eq(schema.products.categoryId, schema.categories.id))
+    .leftJoin(schema.brands, eq(schema.products.brandId, schema.brands.id))
+    .where(and(eq(schema.products.brandId, brandId), eq(schema.products.isActive, true)))
+    .limit(limit);
+
+  return rows.map((r) => ({
+    id: r.id, slug: r.slug, sku: r.sku, name: r.name,
+    shortDescription: r.shortDescription, division: r.division,
+    availability: r.availability, priceCents: r.priceCents,
+    currency: r.currency, isQuoteOnly: r.isQuoteOnly, isFeatured: r.isFeatured,
+    category: { name: r.categoryName, slug: r.categorySlug },
+    brand: r.brandName ? { name: r.brandName, slug: r.brandSlug! } : null,
+    images: [],
+  }));
+}
+
+export async function getFeaturedProducts(limit = 6): Promise<ProductCardData[]> {
+  const rows = await db
+    .select({
+      id: schema.products.id, slug: schema.products.slug, sku: schema.products.sku,
+      name: schema.products.name, shortDescription: schema.products.shortDescription,
+      division: schema.products.division, availability: schema.products.availability,
+      priceCents: schema.products.priceCents, currency: schema.products.currency,
+      isQuoteOnly: schema.products.isQuoteOnly, isFeatured: schema.products.isFeatured,
+      categoryName: schema.categories.name, categorySlug: schema.categories.slug,
+      brandName: schema.brands.name, brandSlug: schema.brands.slug,
+    })
+    .from(schema.products)
+    .innerJoin(schema.categories, eq(schema.products.categoryId, schema.categories.id))
+    .leftJoin(schema.brands, eq(schema.products.brandId, schema.brands.id))
+    .where(and(eq(schema.products.isActive, true), eq(schema.products.isFeatured, true)))
+    .orderBy(desc(schema.products.updatedAt))
+    .limit(limit);
+
+  return rows.map((r) => ({
+    id: r.id, slug: r.slug, sku: r.sku, name: r.name,
+    shortDescription: r.shortDescription, division: r.division,
+    availability: r.availability, priceCents: r.priceCents,
+    currency: r.currency, isQuoteOnly: r.isQuoteOnly, isFeatured: r.isFeatured,
+    category: { name: r.categoryName, slug: r.categorySlug },
+    brand: r.brandName ? { name: r.brandName, slug: r.brandSlug! } : null,
+    images: [],
+  }));
 }
 
 export async function getCatalogStats() {
-  const [products, appliances, foods, brands, categories] = await Promise.all([
-    prisma.product.count({ where: { isActive: true } }),
-    prisma.product.count({ where: { isActive: true, division: "APPLIANCE" } }),
-    prisma.product.count({ where: { isActive: true, division: "FOOD" } }),
-    prisma.brand.count({ where: { isActive: true } }),
-    prisma.category.count({ where: { isActive: true } }),
-  ]);
-  return { products, appliances, foods, brands, categories };
+  const [p] = await db.select({ c: count() }).from(schema.products).where(eq(schema.products.isActive, true));
+  const [a] = await db.select({ c: count() }).from(schema.products).where(and(eq(schema.products.isActive, true), eq(schema.products.division, "APPLIANCE")));
+  const [f] = await db.select({ c: count() }).from(schema.products).where(and(eq(schema.products.isActive, true), eq(schema.products.division, "FOOD")));
+  const [b] = await db.select({ c: count() }).from(schema.brands).where(eq(schema.brands.isActive, true));
+  const [c] = await db.select({ c: count() }).from(schema.categories).where(eq(schema.categories.isActive, true));
+  return { products: p.c, appliances: a.c, foods: f.c, brands: b.c, categories: c.c };
 }
 
-/** Búsqueda predictiva ligera para el header (máx. 6 resultados). */
 export async function quickSearch(term: string, limit = 6) {
   const q = term.trim();
   if (q.length < 2) return [];
-  return prisma.product.findMany({
-    where: {
-      isActive: true,
-      OR: [
-        { name: { contains: q, mode: "insensitive" } },
-        { sku: { contains: q, mode: "insensitive" } },
-        { brand: { is: { name: { contains: q, mode: "insensitive" } } } },
-      ],
-    },
-    select: { id: true, slug: true, name: true, sku: true, division: true },
-    take: limit,
-  });
+  return db.select({ id: schema.products.id, slug: schema.products.slug, name: schema.products.name, sku: schema.products.sku, division: schema.products.division })
+    .from(schema.products)
+    .where(and(eq(schema.products.isActive, true), or(ilike(schema.products.name, `%${q}%`), ilike(schema.products.sku, `%${q}%`))))
+    .limit(limit);
 }

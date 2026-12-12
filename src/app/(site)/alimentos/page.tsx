@@ -10,7 +10,7 @@ import { SectionHeading } from "@/components/ui/section";
 import { ButtonLink } from "@/components/ui/button";
 import { getBrands, getCategories, listProducts } from "@/lib/services/catalog";
 import { buildQueryString } from "@/lib/utils";
-import type { Availability } from "@prisma/client";
+import type { Availability } from "@/lib/db/schema";
 
 export const metadata: Metadata = {
   title: "Alimentos",

@@ -7,7 +7,7 @@ import { QUOTATION_STATUS_LABEL, QUOTATION_STATUS_TONE } from "@/lib/constants";
 import { listQuotations } from "@/lib/services/quotations";
 import { buildQueryString, formatDateTime, formatMoney } from "@/lib/utils";
 import { requirePermission } from "@/lib/auth/session";
-import type { QuotationStatus } from "@prisma/client";
+import type { QuotationStatus } from "@/lib/db/schema";
 
 export const dynamic = "force-dynamic";
 

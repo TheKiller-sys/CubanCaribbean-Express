@@ -1,4 +1,4 @@
-import type { Availability, Division, QuotationStatus, ShipmentStatus, UserRole } from "@prisma/client";
+import type { Availability, Division, QuotationStatus, ShipmentStatus, UserRole } from "@/lib/db/schema";
 
 export const DIVISION_LABEL: Record<Division, string> = {
   APPLIANCE: "Electrodomésticos",

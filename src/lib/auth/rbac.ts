@@ -1,4 +1,4 @@
-import type { UserRole } from "@prisma/client";
+import type { UserRole } from "@/lib/db/schema";
 
 /** Jerarquía de roles: cada rol hereda permisos del inferior. */
 export const ROLE_WEIGHT: Record<UserRole, number> = {
