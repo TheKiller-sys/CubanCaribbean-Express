@@ -236,6 +236,50 @@ y es de arranque.
 
 ---
 
+## Fase 9 — Visual del hero (2026-02-14)
+
+Sustitución del canvas 3D por un visual con significado comercial.
+
+- **Eliminado**: `src/components/site/hero-visual.tsx` basado en `three` + `@react-three/fiber`
+  (esfera de nodos: 26 esferas + segmentos de línea generados por distancia). No comunicaba
+  nada del negocio y arrastraba ~600 KB de dependencias al cliente.
+- **Eliminado**: `src/components/site/hero-canvas.tsx` (wrapper `next/dynamic` con `ssr:false`),
+  innecesario al no haber canvas.
+- **Añadido**: nuevo `hero-visual.tsx` como **server component** sin dependencias externas:
+  panel de "operación de importación" con ruta Origen → Tránsito → Cuba (SVG con degradado y
+  trazo animado por CSS) y los cuatro controles documentales por operación.
+- **Dependencias retiradas**: `three`, `@react-three/fiber`, `@types/three`.
+  `npm install` → `removed 19 packages`. `node_modules/three` ya no existe.
+- **Animación**: clases `.route-trace` y `.route-pulse` en `globals.css` con `@keyframes`
+  propios; siguen bajo la media query global de `prefers-reduced-motion`, que las reduce a su
+  estado final.
+
+### Contenido deliberado del visual
+
+No se representa tracking en vivo, ni puertos, ni plazos: la ruta y los tiempos se confirman
+por escrito en cada cotización y así lo dice el propio panel. Sin números de referencia
+inventados.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | 0 errores |
+| `npx next build` | 19 páginas + `/uploads/[...path]`, compilado en 12.5 s |
+| HTML generado (`.next/server/app/index.html`) | contiene los 7 textos nuevos y `route-trace` |
+| Residuos del visual anterior en el HTML | `sphereGeometry`, `network`, `react-three`: ausentes |
+| `node_modules/three` | no existe |
+| Chunks de cliente | 72 archivos, 1077 KB totales |
+| First Load JS de `/` | 143 kB |
+
+### Límite de esta verificación
+
+El proceso que escucha en `localhost:3000` sirve el build **anterior**. La comprobación se hizo
+contra el HTML producido por el build nuevo, no contra el servidor en marcha. Para verlo hay que
+reiniciar el `next start` de ese puerto (con `NODE_ENV=production`, ver nota de entorno).
+
+---
+
 ## Próximo objetivo
 
 1. Tests e2e con Playwright de los flujos críticos (catálogo → cotización → panel → PDF).

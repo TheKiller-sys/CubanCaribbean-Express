@@ -8,7 +8,7 @@ import { Reveal, Stagger, StaggerItem } from "@/components/ui/motion";
 import { SectionHeading } from "@/components/ui/section";
 import { ButtonLink } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { HeroCanvas } from "@/components/site/hero-canvas";
+import { HeroVisual } from "@/components/site/hero-visual";
 import { COMPANY_PILLARS, HERO_STATS } from "@/lib/content/site";
 import { IMPORT_STAGES, COVERAGE_REGIONS } from "@/lib/constants";
 import {
@@ -48,7 +48,7 @@ export default async function HomePage() {
       <section className="relative overflow-hidden surface-dark">
         <div className="absolute inset-0 bg-grid-fine bg-grid opacity-[0.35]" aria-hidden />
         <div className="pointer-events-none absolute -right-24 top-0 hidden h-[560px] w-[560px] opacity-90 lg:block">
-          <HeroCanvas className="h-full w-full" />
+          <HeroVisual className="h-full w-full" />
         </div>
 
         <div className="container relative py-20 lg:py-28">

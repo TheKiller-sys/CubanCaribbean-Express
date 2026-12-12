@@ -37,7 +37,7 @@ proveedores, logística y panel administrativo.
 - **Prisma 6** + **PostgreSQL 16**
 - **Argon2id** (`@node-rs/argon2`), sesiones opacas en DB + cookie `httpOnly`
 - **pdf-lib** para cotizaciones en PDF
-- **framer-motion** + **three / @react-three/fiber** (uso contenido, respeta `prefers-reduced-motion`)
+- **framer-motion** para animaciones de interfaz; el visual del hero usa CSS y respeta `prefers-reduced-motion`
 - **Zod** para validación en servidor
 
 Ver `docs/ARCHITECTURE_DECISIONS.md` para las desviaciones respecto al stack propuesto.

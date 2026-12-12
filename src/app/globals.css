@@ -134,6 +134,35 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
+  /* Hero: recorrido de la operación de importación (hero-visual.tsx).
+     Animación puramente CSS; la media query de prefers-reduced-motion
+     de más abajo la reduce a su estado final. */
+  .route-trace {
+    stroke-dasharray: 7 11;
+    stroke-dashoffset: 180;
+    animation: route-dash 3.2s linear infinite;
+  }
+
+  .route-pulse {
+    animation: route-pulse 3.2s ease-in-out infinite;
+  }
+}
+
+@keyframes route-dash {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes route-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
