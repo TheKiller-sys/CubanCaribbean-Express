@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+    --surface: 255 255 255;
+    --ink: 8 15 34;
+  }
+
+  * {
+    @apply border-silver-200;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-white text-navy-900 antialiased;
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    @apply bg-electric-500/20 text-navy-900;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply text-balance;
+  }
+
+  p {
+    @apply text-pretty;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-electric-500 ring-offset-2 ring-offset-white;
+  }
+
+  input,
+  textarea,
+  select {
+    @apply text-navy-900;
+  }
+}
+
+@layer components {
+  .surface-dark {
+    @apply bg-navy-950 text-white;
+    background-image: radial-gradient(
+        ellipse 70% 55% at 50% -10%,
+        rgb(21 101 255 / 0.22),
+        transparent 62%
+      ),
+      radial-gradient(ellipse 45% 40% at 90% 10%, rgb(5 180 201 / 0.14), transparent 58%);
+  }
+
+  .hairline {
+    @apply border border-white/10;
+  }
+
+  .eyebrow {
+    @apply text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-electric-600;
+  }
+
+  .eyebrow-invert {
+    @apply text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-cyan-300;
+  }
+
+  .prose-editorial {
+    @apply text-[1.0625rem] leading-[1.75] text-silver-700;
+  }
+
+  .prose-editorial h2 {
+    @apply mb-3 mt-10 font-display text-2xl font-semibold text-navy-900;
+  }
+
+  .prose-editorial h3 {
+    @apply mb-2 mt-8 text-lg font-semibold text-navy-900;
+  }
+
+  .prose-editorial p {
+    @apply mb-4;
+  }
+
+  .prose-editorial ul {
+    @apply mb-4 list-disc space-y-2 pl-5;
+  }
+
+  .prose-editorial strong {
+    @apply font-semibold text-navy-900;
+  }
+
+  .skip-link {
+    @apply absolute left-4 top-4 z-[100] -translate-y-24 rounded-md bg-navy-900 px-4 py-2 text-sm font-medium text-white transition-transform focus-visible:translate-y-0;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-silver-100;
+  }
+
+  .skeleton::after {
+    @apply absolute inset-0 animate-shimmer bg-gradient-to-r from-transparent via-white/70 to-transparent;
+    content: "";
+    transform: translateX(-100%);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  .mask-fade-b {
+    mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
