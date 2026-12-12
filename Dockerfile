@@ -15,7 +15,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # DATABASE_URL falsa: el build solo necesita que Prisma genere el cliente.
-ENV DATABASE_URL="postgresql://user:pass@localhost:5432/db"
+ENV DATABASE_URL="postgresql://cubancaribbean_express_user:AYyTYoFgjX3POAzqL8WxPNa1vKwkSHYX@dpg-dcems1ff3r2c73d7kpog-a/cubancaribbean_express"
 RUN npx prisma generate && npm run build
 
 # ---- runner ----
