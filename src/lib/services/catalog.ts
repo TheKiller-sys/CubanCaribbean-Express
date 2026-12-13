@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, like, or, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import type { Availability, Division } from "@/lib/db/schema";
 
@@ -42,11 +42,11 @@ function buildWhere(f: CatalogFilters) {
     const q = `%${f.q}%`;
     w.push(
       or(
-        ilike(schema.products.name, q),
-        ilike(schema.products.sku, q),
-        ilike(schema.products.shortDescription, q),
-        ilike(schema.brands.name, q),
-        ilike(schema.categories.name, q),
+        like(schema.products.name, q),
+        like(schema.products.sku, q),
+        like(schema.products.shortDescription, q),
+        like(schema.brands.name, q),
+        like(schema.categories.name, q),
       )!,
     );
   }
@@ -278,6 +278,6 @@ export async function quickSearch(term: string, limit = 6) {
   if (q.length < 2) return [];
   return db.select({ id: schema.products.id, slug: schema.products.slug, name: schema.products.name, sku: schema.products.sku, division: schema.products.division })
     .from(schema.products)
-    .where(and(eq(schema.products.isActive, true), or(ilike(schema.products.name, `%${q}%`), ilike(schema.products.sku, `%${q}%`))))
+    .where(and(eq(schema.products.isActive, true), or(like(schema.products.name, `%${q}%`), like(schema.products.sku, `%${q}%`))))
     .limit(limit);
 }

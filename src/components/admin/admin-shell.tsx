@@ -132,15 +132,13 @@ export function AdminShell({
               <p className="truncate text-[0.625rem] text-silver-500">{user.role}</p>
             </div>
           </div>
-          <form action="/api/auth/logout" method="post">
-            <button
-              type="submit"
-              className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-[0.75rem] text-silver-400 transition-colors hover:bg-white/5 hover:text-white"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Cerrar sesión
-            </button>
-          </form>
+          <a
+            href="/api/auth/logout"
+            className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-[0.75rem] text-silver-400 transition-colors hover:bg-white/5 hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Cerrar sesión
+          </a>
         </div>
       </aside>
 

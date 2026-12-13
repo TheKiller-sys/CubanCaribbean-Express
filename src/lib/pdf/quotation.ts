@@ -164,6 +164,9 @@ export async function buildQuotationPdf(data: QuotationPdfInput): Promise<Uint8A
     y -= 14;
   }
 
+  // Espacio extra antes del bloque TOTAL para que no se solape con la última fila.
+  y -= 10;
+
   page.drawRectangle({ x: totalsX - 8, y: y - 8, width: 200, height: 26, color: NAVY });
   page.drawText("TOTAL", { x: totalsX + 2, y: y + 1, size: 10, font: bold, color: rgb(1, 1, 1) });
   page.drawText(formatMoney(data.totalCents, data.currency), {
@@ -174,7 +177,7 @@ export async function buildQuotationPdf(data: QuotationPdfInput): Promise<Uint8A
     color: rgb(1, 1, 1),
   });
 
-  y -= 46;
+  y -= 56;
 
   if (data.comments) {
     page.drawText("Observaciones del cliente", { x: margin, y, size: 8, font: bold, color: ELECTRIC });

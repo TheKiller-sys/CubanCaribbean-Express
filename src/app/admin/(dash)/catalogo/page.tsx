@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { desc, eq, ilike, or } from "drizzle-orm";
+import { desc, eq, like, or } from "drizzle-orm";
 import { Pencil, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -36,7 +36,7 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
   const notice = noticeText(first(sp.notice), first(sp.n));
   const perPage = 20;
 
-  const where = q ? or(ilike(schema.products.name, `%${q}%`), ilike(schema.products.sku, `%${q}%`)) : undefined;
+  const where = q ? or(like(schema.products.name, `%${q}%`), like(schema.products.sku, `%${q}%`)) : undefined;
   const items = await db.select().from(schema.products).where(where).orderBy(desc(schema.products.isActive), desc(schema.products.updatedAt)).limit(perPage).offset((page - 1) * perPage);
   const totalRows = await db.select().from(schema.products).where(where);
   const total = totalRows.length;
