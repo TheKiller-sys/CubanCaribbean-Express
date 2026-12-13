@@ -81,7 +81,7 @@ export async function saveProductAction(_p: ActionState, fd: FormData): Promise<
   if (!categoryId) return { ok: false, message: "Selecciona una categoría." };
   const data = {
     sku, slug: opt(fd, "slug") ?? slugify(name), name,
-    division: (f(fd, "division") || "APPLIANCE") as "APPLIANCE" | "FOOD",
+    division: f(fd, "division").trim() || "APPLIANCE",
     categoryId, brandId: opt(fd, "brandId") ?? null,
     model: opt(fd, "model"),
     shortDescription: f(fd, "shortDescription") || name,
