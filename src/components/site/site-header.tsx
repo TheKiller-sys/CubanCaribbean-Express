@@ -23,18 +23,12 @@ export function SiteHeader({ data }: { data: HeaderData }) {
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-navy-950/85 backdrop-blur-xl">
       <div className="container flex h-16 items-center justify-between gap-6">
-        <Link href="/" className="group flex items-center gap-2.5" aria-label="Inicio">
-          <span className="relative flex h-9 w-9 items-center justify-center rounded-md bg-gradient-to-br from-electric-500 to-cyan-500 shadow-glow">
-            <span className="font-display text-[0.9375rem] font-bold text-white">C</span>
-          </span>
-          <span className="leading-none">
-            <span className="block text-[0.9375rem] font-semibold tracking-[-0.01em] text-white">
-              CubanCaribbean
-            </span>
-            <span className="block text-[0.625rem] font-medium uppercase tracking-[0.24em] text-cyan-300/80">
-              Express
-            </span>
-          </span>
+        <Link href="/" className="group flex items-center" aria-label="Inicio">
+          <img 
+            src="/logo.png" 
+            alt="Cuban Caribbean Express" 
+            className="h-12 w-auto object-contain"
+          />
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" onMouseLeave={() => setMega(null)}>

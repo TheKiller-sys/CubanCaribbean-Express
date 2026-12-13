@@ -72,16 +72,12 @@ export function AdminShell({
         )}
       >
         <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
-          <Link href="/admin" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-gradient-to-br from-electric-500 to-cyan-500">
-              <span className="font-display text-sm font-bold text-white">C</span>
-            </span>
-            <span className="leading-none">
-              <span className="block text-[0.8125rem] font-semibold text-white">Panel</span>
-              <span className="block text-[0.5625rem] uppercase tracking-[0.2em] text-cyan-300/70">
-                CubanCaribbean
-              </span>
-            </span>
+          <Link href="/admin" className="flex items-center" aria-label="Panel de administración">
+            <img 
+              src="/logo.png" 
+              alt="Cuban Caribbean Express" 
+              className="h-10 w-auto object-contain"
+            />
           </Link>
           <button
             type="button"
