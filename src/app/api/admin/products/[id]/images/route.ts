@@ -24,15 +24,20 @@ export async function POST(request: Request, { params }: P) {
   const { id } = await params;
   const p = (await db.select().from(schema.products).where(eq(schema.products.id, id)).limit(1))[0];
   if (!p) return NextResponse.json({ error: "Producto no encontrado." }, { status: 404 });
-  let fd: FormData; try { fd = await request.formData(); } catch { return NextResponse.json({ error: "Se esperaba multipart." }, { status: 400 }); }
-  const file = fd.get("file"); if (!(file instanceof File)) return NextResponse.json({ error: "Adjunta 'file'." }, { status: 400 });
+  
+  let fd: FormData; 
+  try { fd = await request.formData(); } catch { return NextResponse.json({ error: "Se esperaba multipart." }, { status: 400 }); }
+  const file = fd.get("file"); 
+  if (!(file instanceof File)) return NextResponse.json({ error: "Adjunta 'file'." }, { status: 400 });
+  
   try {
     const stored = await storeProductImage(p.id, file);
     const c = await requestContext();
     const [existing] = await db.select({ c: count() }).from(schema.productImages).where(eq(schema.productImages.productId, p.id));
     const isPrimary = existing.c === 0;
     const img = (await db.insert(schema.productImages).values({ productId: p.id, url: stored.url, alt: p.name, isPrimary, sortOrder: existing.c }).returning())[0];
-    await audit({ userId: user.id, actorEmail: user.email, action: "catalog.image.upload", entity: "ProductImage", entityId: img.id, metadata: { productId: p.id, url: stored.url }, ip: c.ip, userAgent: c.userAgent });
+    
+    await audit({ userId: user.id, actorEmail: user.email, action: "catalog.image.upload", entity: "ProductImage", entityId: img.id, metadata: { productId: p.id }, ip: c.ip, userAgent: c.userAgent });
     return NextResponse.json({ image: img }, { status: 201 });
   } catch (e) {
     if (e instanceof StorageError) return NextResponse.json({ error: e.message, code: e.code }, { status: 400 });
@@ -70,6 +75,6 @@ export async function DELETE(request: Request, { params }: P) {
     if (next) await db.update(schema.productImages).set({ isPrimary: true }).where(eq(schema.productImages.id, next.id));
   }
   const c = await requestContext();
-  await audit({ userId: user.id, actorEmail: user.email, action: "catalog.image.delete", entity: "ProductImage", entityId: img.id, metadata: { productId: img.productId, url: img.url }, ip: c.ip, userAgent: c.userAgent });
+  await audit({ userId: user.id, actorEmail: user.email, action: "catalog.image.delete", entity: "ProductImage", entityId: img.id, metadata: { productId: img.productId }, ip: c.ip, userAgent: c.userAgent });
   return NextResponse.json({ ok: true });
 }
