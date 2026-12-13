@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
 import { getBrands, getCategories } from "@/lib/services/catalog";

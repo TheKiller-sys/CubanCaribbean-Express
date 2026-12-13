@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { redirect } from "next/navigation";
 import { count, inArray } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth/session";
