@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import type { Metadata } from "next";
 import { PageHero } from "@/components/site/page-shell";
 import { ContactForm } from "@/components/site/contact-form";
