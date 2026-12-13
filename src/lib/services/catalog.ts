@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, like, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import type { Availability, Division } from "@/lib/db/schema";
 
@@ -39,15 +39,15 @@ function buildWhere(f: CatalogFilters) {
   if (f.availability) w.push(eq(schema.products.availability, f.availability));
   if (f.featured) w.push(eq(schema.products.isFeatured, true));
   if (f.q) {
-    const q = `%${f.q}%`;
+    const q = `%${f.q.toLowerCase()}%`;
     w.push(
-      or(
-        like(schema.products.name, q),
-        like(schema.products.sku, q),
-        like(schema.products.shortDescription, q),
-        like(schema.brands.name, q),
-        like(schema.categories.name, q),
-      )!,
+      sql`(
+        lower(${schema.products.name}) like ${q} OR
+        lower(${schema.products.sku}) like ${q} OR
+        lower(${schema.products.shortDescription}) like ${q} OR
+        lower(${schema.brands.name}) like ${q} OR
+        lower(${schema.categories.name}) like ${q}
+      )`
     );
   }
   return and(...w);
@@ -274,10 +274,14 @@ export async function getCatalogStats() {
 }
 
 export async function quickSearch(term: string, limit = 6) {
-  const q = term.trim();
+  const q = term.trim().toLowerCase();
   if (q.length < 2) return [];
+  const pattern = `%${q}%`;
   return db.select({ id: schema.products.id, slug: schema.products.slug, name: schema.products.name, sku: schema.products.sku, division: schema.products.division })
     .from(schema.products)
-    .where(and(eq(schema.products.isActive, true), or(like(schema.products.name, `%${q}%`), like(schema.products.sku, `%${q}%`))))
+    .where(and(
+      eq(schema.products.isActive, true),
+      sql`(lower(${schema.products.name}) like ${pattern} OR lower(${schema.products.sku}) like ${pattern})`
+    ))
     .limit(limit);
 }
