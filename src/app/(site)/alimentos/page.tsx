@@ -33,7 +33,7 @@ export default async function FoodPage({ searchParams }: { searchParams: SearchP
   const availability = first(sp.availability) as Availability | undefined;
 
   const [result, categories, brands] = await Promise.all([
-    listProducts({ division: "FOOD", page, category, brand, availability, perPage: 12 }),
+    listProducts({ page, category, brand, availability, perPage: 12 }),
     getCategories("FOOD"),
     getBrands(),
   ]);

@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ButtonLink } from "@/components/ui/button";
 import { getBrands, getCategories, listProducts } from "@/lib/services/catalog";
 import { buildQueryString } from "@/lib/utils";
-import type { Availability, Division } from "@/lib/db/schema";
+import type { Availability } from "@/lib/db/schema";
 
 export const metadata: Metadata = {
   title: "Catálogo",

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { listProducts } from "@/lib/services/catalog";
-import type { Availability, Division } from "@/lib/db/schema";
+import type { Availability } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const perPage = Math.min(Number(url.searchParams.get("perPage") ?? 12), 48);
   const result = await listProducts({
     q: url.searchParams.get("q") ?? undefined,
-    division: (url.searchParams.get("division") as Division | null) ?? undefined,
+    division: url.searchParams.get("division") ?? undefined,
     category: url.searchParams.get("category") ?? undefined,
     brand: url.searchParams.get("brand") ?? undefined,
     availability: (url.searchParams.get("availability") as Availability | null) ?? undefined,

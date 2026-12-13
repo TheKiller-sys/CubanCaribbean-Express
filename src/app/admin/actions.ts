@@ -138,7 +138,7 @@ export async function saveCategoryAction(_p: ActionState, fd: FormData): Promise
   if (!name) return { ok: false, message: "El nombre es obligatorio." };
   const data = {
     name, slug: opt(fd, "slug") ?? slugify(name),
-    division: (f(fd, "division") === "FOOD" ? "FOOD" : "APPLIANCE") as "APPLIANCE" | "FOOD",
+    division: f(fd, "division").toUpperCase().trim() || "APPLIANCE",
     description: opt(fd, "description"), sortOrder: num(fd, "sortOrder") ?? 0,
     isActive: fd.get("isActive") === "on",
   };

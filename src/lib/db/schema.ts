@@ -4,7 +4,6 @@ const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
 const now = () => integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date());
 const updated = () => integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()).$onUpdateFn(() => new Date());
 
-export const DIVISIONS = ["APPLIANCE","FOOD"] as const;
 export const AVAILABILITIES = ["IN_STOCK","LOW_STOCK","IN_TRANSIT","ON_ORDER","DISCONTINUED"] as const;
 export const QUOTATION_STATUSES = ["RECEIVED","UNDER_REVIEW","QUOTED","NEGOTIATION","ACCEPTED","REJECTED","EXPIRED","CONVERTED"] as const;
 export const SHIPMENT_STATUSES = ["PLANNED","BOOKED","IN_TRANSIT","AT_CUSTOMS","RECEIVED","DISTRIBUTING","DELIVERED","INCIDENT","CANCELLED"] as const;
@@ -16,7 +15,6 @@ export const ARTICLE_STATUSES = ["DRAFT","PUBLISHED","ARCHIVED"] as const;
 export const SUPPLIER_STATUSES = ["PROSPECT","ACTIVE","SUSPENDED","ARCHIVED"] as const;
 export const CONTACT_STATUSES = ["NEW","READ","REPLIED","ARCHIVED"] as const;
 
-export type Division = (typeof DIVISIONS)[number];
 export type Availability = (typeof AVAILABILITIES)[number];
 export type QuotationStatus = (typeof QUOTATION_STATUSES)[number];
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
@@ -53,7 +51,7 @@ export const warehouses = sqliteTable("warehouses", {
 
 export const categories = sqliteTable("categories", {
   id: id(), slug: text("slug").notNull().unique(), name: text("name").notNull(),
-  division: text("division",{enum:DIVISIONS}).notNull(), description: text("description"),
+  division: text("division").notNull(), description: text("description"),
   sortOrder: integer("sort_order").notNull().default(0),
   isActive: integer("is_active",{mode:"boolean"}).notNull().default(true),
   createdAt: now(), updatedAt: updated(),
@@ -78,7 +76,7 @@ export const suppliers = sqliteTable("suppliers", {
 
 export const products = sqliteTable("products", {
   id: id(), sku: text("sku").notNull().unique(), slug: text("slug").notNull().unique(),
-  name: text("name").notNull(), division: text("division",{enum:DIVISIONS}).notNull(),
+  name: text("name").notNull(), division: text("division").notNull(),
   categoryId: text("category_id").notNull().references(()=>categories.id),
   brandId: text("brand_id").references(()=>brands.id),
   supplierId: text("supplier_id").references(()=>suppliers.id),

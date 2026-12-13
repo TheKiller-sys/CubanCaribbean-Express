@@ -1,8 +1,10 @@
-import type { Availability, Division, QuotationStatus, ShipmentStatus, UserRole } from "@/lib/db/schema";
+import type { Availability, QuotationStatus, ShipmentStatus, UserRole } from "@/lib/db/schema";
 
-export const DIVISION_LABEL: Record<Division, string> = {
+export const DIVISION_LABEL: Record<string, string> = {
   APPLIANCE: "Electrodomésticos",
   FOOD: "Alimentos",
+  MUEBLES: "Muebles",
+  ROPA: "Ropa",
 };
 
 export const AVAILABILITY_LABEL: Record<Availability, string> = {

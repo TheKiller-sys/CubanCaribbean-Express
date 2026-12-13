@@ -62,10 +62,19 @@ export function TaxonomyForm({
         {kind === "category" ? (
           <div className="grid grid-cols-2 gap-3">
             <Field label="División" htmlFor="division" required>
-              <Select id="division" name="division" defaultValue={item?.division ?? "APPLIANCE"}>
+              <Input 
+                id="division" 
+                name="division" 
+                defaultValue={item?.division ?? "APPLIANCE"} 
+                list="division-options" 
+                placeholder="Ej. APPLIANCE, FOOD, MUEBLES..." 
+              />
+              <datalist id="division-options">
                 <option value="APPLIANCE">Electrodomésticos</option>
                 <option value="FOOD">Alimentos</option>
-              </Select>
+                <option value="MUEBLES">Muebles</option>
+                <option value="ROPA">Ropa</option>
+              </datalist>
             </Field>
             <Field label="Orden" htmlFor="sortOrder" hint="Menor = primero.">
               <Input

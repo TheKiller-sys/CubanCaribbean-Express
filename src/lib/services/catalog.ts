@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import type { Availability, Division } from "@/lib/db/schema";
+import type { Availability } from "@/lib/db/schema";
 
 export type ProductCardData = {
   id: string;
@@ -21,7 +21,7 @@ export type ProductCardData = {
 
 export type CatalogFilters = {
   q?: string;
-  division?: Division;
+  division?: string;
   category?: string;
   brand?: string;
   availability?: Availability;
@@ -175,7 +175,7 @@ export async function getRelatedProducts(productId: string, categoryId: string, 
   }));
 }
 
-export async function getCategories(division?: Division) {
+export async function getCategories(division?: string) {
   const where = division
     ? and(eq(schema.categories.isActive, true), eq(schema.categories.division, division))
     : eq(schema.categories.isActive, true);

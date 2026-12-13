@@ -11,8 +11,7 @@ import { ButtonLink } from "@/components/ui/button";
 
 export type NavCategory = { slug: string; name: string; count: number };
 export type HeaderData = {
-  appliance: NavCategory[];
-  food: NavCategory[];
+  groups: { division: string; items: NavCategory[] }[];
   brands: { slug: string; name: string }[];
 };
 
@@ -74,24 +73,18 @@ export function SiteHeader({ data }: { data: HeaderData }) {
                 className="absolute left-0 right-0 top-16 border-b border-white/10 bg-navy-950/98 shadow-xl backdrop-blur-xl"
               >
                 <div className="container grid gap-8 py-8 md:grid-cols-3">
-                  <MegaColumn
-                    title="Electrodomésticos"
-                    items={data.appliance.map((c) => ({
-                      href: `/catalogo?category=${c.slug}`,
-                      label: c.name,
-                      badge: c.count,
-                    }))}
-                    footer={{ href: "/electrodomesticos", label: "Ver división completa" }}
-                  />
-                  <MegaColumn
-                    title="Alimentos"
-                    items={data.food.map((c) => ({
-                      href: `/catalogo?category=${c.slug}`,
-                      label: c.name,
-                      badge: c.count,
-                    }))}
-                    footer={{ href: "/alimentos", label: "Ver división completa" }}
-                  />
+                  {data.groups.map((group) => (
+                    <MegaColumn
+                      key={group.division}
+                      title={group.division === "APPLIANCE" ? "Electrodomésticos" : group.division === "FOOD" ? "Alimentos" : group.division}
+                      items={group.items.map((c) => ({
+                        href: `/catalogo?category=${c.slug}`,
+                        label: c.name,
+                        badge: c.count,
+                      }))}
+                      footer={{ href: `/catalogo?division=${group.division}`, label: "Ver división" }}
+                    />
+                  ))}
                   <div>
                     <p className="text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-cyan-300/70">
                       Marcas
