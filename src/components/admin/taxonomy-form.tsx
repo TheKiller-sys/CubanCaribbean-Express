@@ -16,7 +16,7 @@ export type TaxonomyItem = {
   id: string;
   name: string;
   slug: string;
-  division?: "APPLIANCE" | "FOOD";
+  division?: string;
   country?: string | null;
   description?: string | null;
   logoUrl?: string | null;

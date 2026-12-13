@@ -8,7 +8,7 @@ export type ProductCardData = {
   sku: string;
   name: string;
   shortDescription: string;
-  division: "APPLIANCE" | "FOOD";
+  division: string;
   availability: "IN_STOCK" | "LOW_STOCK" | "IN_TRANSIT" | "ON_ORDER" | "DISCONTINUED";
   priceCents: number | null;
   currency: string;

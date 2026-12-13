@@ -4,7 +4,7 @@ type Row = typeof products.$inferSelect;
 
 export type ProductFormValues = {
   id: string; sku: string; slug: string; name: string;
-  division: "APPLIANCE" | "FOOD"; categoryId: string; brandId: string | null;
+  division: string; categoryId: string; brandId: string | null;
   model: string; shortDescription: string; description: string;
   priceCents: number | null; currency: string;
   isQuoteOnly: boolean; isFeatured: boolean; isActive: boolean;

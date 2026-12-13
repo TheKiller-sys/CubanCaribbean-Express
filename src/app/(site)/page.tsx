@@ -64,13 +64,13 @@ export default async function HomePage() {
       <section className="bg-white py-20 lg:py-24"><div className="container">
         <div className="flex flex-wrap items-end justify-between gap-6"><SectionHeading eyebrow="Catálogo" title="Categorías principales" description={`${stats.products} productos, ${stats.brands} marcas, ${stats.categories} categorías.`} /><ButtonLink href="/catalogo" variant="secondary">Ver catálogo</ButtonLink></div>
         <div className="mt-12 grid gap-8 lg:grid-cols-2">
-          {(["APPLIANCE","FOOD"] as const).map((division) => {
+          {Array.from(new Set(categories.map((c) => c.division))).map((division) => {
             const list = categories.filter((c) => c.division === division).slice(0, 6);
             return (
               <div key={division} className="rounded-2xl border border-silver-200 p-7">
-                <div className="flex items-center justify-between"><h3 className="font-display text-xl font-semibold text-navy-900">{division === "APPLIANCE" ? "Electrodomésticos" : "Alimentos"}</h3><Badge tone={division === "APPLIANCE" ? "brand" : "success"}>{division === "APPLIANCE" ? stats.appliances : stats.foods} productos</Badge></div>
+                <div className="flex items-center justify-between"><h3 className="font-display text-xl font-semibold text-navy-900">{division === "APPLIANCE" ? "Electrodomésticos" : division === "FOOD" ? "Alimentos" : division}</h3><Badge tone={division === "APPLIANCE" ? "brand" : "success"}>{list.length} categorías</Badge></div>
                 <ul className="mt-5 divide-y divide-silver-100">{list.map((c) => (<li key={c.id}><Link href={`/catalogo?category=${c.slug}`} className="group flex items-center justify-between gap-4 py-2.5"><span className="text-[0.875rem] text-navy-800 group-hover:text-electric-700">{c.name}</span><span className="text-[0.75rem] text-silver-500">{c._count.products}</span></Link></li>))}</ul>
-                <Link href={division === "APPLIANCE" ? "/electrodomesticos" : "/alimentos"} className="mt-5 inline-flex text-[0.8125rem] font-medium text-electric-700">Ver división completa →</Link>
+                <Link href={`/catalogo?division=${division}`} className="mt-5 inline-flex text-[0.8125rem] font-medium text-electric-700">Ver división completa →</Link>
               </div>
             );
           })}
