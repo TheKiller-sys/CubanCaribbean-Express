@@ -11,12 +11,14 @@ export function SiteFooter() {
       <div className="container py-16">
         <div className="grid gap-12 lg:grid-cols-[1.4fr_2fr]">
           <div>
-            <Link href="/" className="inline-block mb-6">
-              <img 
-                src="/cuba.png" 
-                alt="Cuban Caribbean Express" 
-                className="h-16 w-auto object-contain"
-              />
+            <Link href="/" className="inline-block mb-6" aria-label="Inicio">
+              <div className="inline-flex items-center justify-center overflow-hidden rounded-xl bg-white p-2 shadow-lg transition-all duration-300 hover:shadow-xl hover:-translate-y-0.5">
+                <img 
+                  src="/cuba.png" 
+                  alt="Cuba" 
+                  className="h-16 w-auto object-contain"
+                />
+              </div>
             </Link>
             <p className="mt-5 max-w-sm text-[0.875rem] leading-relaxed text-silver-400">
               Importación y distribución de electrodomésticos y alimentos para el mercado cubano.

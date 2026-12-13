@@ -72,12 +72,14 @@ export function AdminShell({
         )}
       >
         <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
-          <Link href="/admin" className="flex items-center" aria-label="Panel de administración">
-            <img 
-              src="/logo.png" 
-              alt="Cuban Caribbean Express" 
-              className="h-10 w-auto object-contain"
-            />
+          <Link href="/admin" className="group flex items-center transition-transform hover:-translate-y-0.5" aria-label="Panel de administración">
+            <div className="flex items-center justify-center overflow-hidden rounded-lg bg-white p-1 shadow-sm transition-shadow group-hover:shadow-md">
+              <img 
+                src="/logo.png" 
+                alt="Cuban Caribbean Express" 
+                className="h-8 w-auto object-contain"
+              />
+            </div>
           </Link>
           <button
             type="button"

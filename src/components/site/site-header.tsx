@@ -24,11 +24,13 @@ export function SiteHeader({ data }: { data: HeaderData }) {
     <header className="sticky top-0 z-50 border-b border-white/10 bg-navy-950/85 backdrop-blur-xl">
       <div className="container flex h-16 items-center justify-between gap-6">
         <Link href="/" className="group flex items-center" aria-label="Inicio">
-          <img 
-            src="/logo.png" 
-            alt="Cuban Caribbean Express" 
-            className="h-12 w-auto object-contain"
-          />
+          <div className="flex items-center justify-center overflow-hidden rounded-xl bg-white p-1.5 shadow-md transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5">
+            <img 
+              src="/logo.png" 
+              alt="Cuban Caribbean Express" 
+              className="h-10 w-auto object-contain transition-transform duration-300 group-hover:scale-105"
+            />
+          </div>
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" onMouseLeave={() => setMega(null)}>
