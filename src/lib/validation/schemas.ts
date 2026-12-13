@@ -11,7 +11,7 @@ export const phoneSchema = z
   .or(z.literal("").transform(() => undefined));
 
 export const quotationItemSchema = z.object({
-  productId: z.string().cuid().optional(),
+  productId: z.string().min(1).optional(),
   sku: z.string().trim().max(64).optional(),
   description: z.string().trim().min(2).max(240).optional(),
   quantity: z.coerce.number().int().min(1, "Cantidad mínima 1").max(100000),

@@ -140,8 +140,10 @@ export function QuotationForm({
           </h2>
         </div>
 
-        {errors.items && (
-          <p className="mt-2 text-[0.75rem] font-medium text-red-600">{errors.items}</p>
+        {(errors.items || Object.keys(errors).some((k) => k.startsWith("items."))) && (
+          <p className="mt-2 text-[0.75rem] font-medium text-red-600">
+            {errors.items ?? Object.entries(errors).find(([k]) => k.startsWith("items."))?.[1]}
+          </p>
         )}
 
         {lines.length > 0 && (
@@ -293,7 +295,16 @@ export function QuotationForm({
         {serverError && (
           <div className="mt-5 flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 p-3">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-            <p className="text-[0.8125rem] text-red-700">{serverError}</p>
+            <div className="text-[0.8125rem] text-red-700">
+              <p>{serverError}</p>
+              {Object.keys(errors).length > 0 && (
+                <ul className="mt-1 list-disc pl-4 text-[0.75rem]">
+                  {Object.entries(errors).slice(0, 5).map(([k, v]) => (
+                    <li key={k}>{k}: {v}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         )}
 

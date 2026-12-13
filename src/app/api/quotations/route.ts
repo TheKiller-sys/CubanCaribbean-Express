@@ -24,9 +24,16 @@ export async function POST(request: Request) {
   const parsed = quotationRequestSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ message: "Revisa los datos.", errors: formatZodError(parsed.error) }, { status: 422 });
   try {
+    const validItems = parsed.data.items.filter((i): i is { productId: string; quantity: number } => Boolean(i.productId));
+    if (validItems.length === 0) {
+      return NextResponse.json(
+        { message: "Añade al menos un producto.", errors: { items: "Añade al menos un producto." } },
+        { status: 422 },
+      );
+    }
     const { quotation } = await createQuotationRequest({
       ...parsed.data, sourceIp: clientIp === "unknown" ? null : clientIp,
-      items: parsed.data.items.filter((i): i is { productId: string; quantity: number } => Boolean(i.productId)),
+      items: validItems,
     });
     const email = quotationReceivedEmail({ reference: quotation.reference, customerName: quotation.customerName, items: (quotation as any).items?.length ?? 0 });
     const mail = await sendMail({ to: quotation.email, ...email });
