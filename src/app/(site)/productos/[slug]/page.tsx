@@ -17,7 +17,7 @@ type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const product = await getProductBySlug(slug.toLowerCase());
   if (!product) return { title: "Producto no encontrado" };
   return {
     title: product.name,
@@ -35,7 +35,7 @@ export const revalidate = 60;
 
 export default async function ProductPage({ params }: { params: Params }) {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const product = await getProductBySlug(slug.toLowerCase());
   if (!product) notFound();
 
   const related = await getRelatedProducts(product.id, product.categoryId, 3);

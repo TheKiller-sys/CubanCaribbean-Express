@@ -80,7 +80,7 @@ export async function saveProductAction(_p: ActionState, fd: FormData): Promise<
   if (!name || !sku) return { ok: false, message: "Nombre y SKU son obligatorios." };
   if (!categoryId) return { ok: false, message: "Selecciona una categoría." };
   const data = {
-    sku, slug: opt(fd, "slug") ?? slugify(name), name,
+    sku, slug: slugify(opt(fd, "slug") || name), name,
     division: f(fd, "division").trim() || "APPLIANCE",
     categoryId, brandId: opt(fd, "brandId") ?? null,
     model: opt(fd, "model"),
@@ -137,7 +137,7 @@ export async function saveCategoryAction(_p: ActionState, fd: FormData): Promise
   const id = opt(fd, "id"), name = f(fd, "name");
   if (!name) return { ok: false, message: "El nombre es obligatorio." };
   const data = {
-    name, slug: opt(fd, "slug") ?? slugify(name),
+    name, slug: slugify(opt(fd, "slug") || name),
     division: f(fd, "division").toUpperCase().trim() || "APPLIANCE",
     description: opt(fd, "description"), sortOrder: num(fd, "sortOrder") ?? 0,
     isActive: fd.get("isActive") === "on",
@@ -180,7 +180,7 @@ export async function saveBrandAction(_p: ActionState, fd: FormData): Promise<Ac
   const id = opt(fd, "id"), name = f(fd, "name");
   if (!name) return { ok: false, message: "El nombre es obligatorio." };
   const data = {
-    name, slug: opt(fd, "slug") ?? slugify(name), country: opt(fd, "country"),
+    name, slug: slugify(opt(fd, "slug") || name), country: opt(fd, "country"),
     description: opt(fd, "description"), logoUrl: opt(fd, "logoUrl"),
     isActive: fd.get("isActive") === "on",
   };

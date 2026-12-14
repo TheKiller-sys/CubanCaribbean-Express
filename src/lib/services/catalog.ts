@@ -132,17 +132,20 @@ export async function listProducts(filters: CatalogFilters) {
 }
 
 export async function getProductBySlug(slug: string) {
+  const normalizedSlug = slug.toLowerCase().trim();
   const [p] = await db
     .select()
     .from(schema.products)
-    .where(and(eq(schema.products.slug, slug), eq(schema.products.isActive, true)))
+    .where(and(eq(schema.products.slug, normalizedSlug), eq(schema.products.isActive, true)))
     .limit(1);
   if (!p) return null;
+  
   const [category] = await db.select().from(schema.categories).where(eq(schema.categories.id, p.categoryId));
   const [brand] = p.brandId ? await db.select().from(schema.brands).where(eq(schema.brands.id, p.brandId)) : [null];
-  const images = await db.select().from(schema.productImages).where(eq(schema.productImages.productId, p.id)).orderBy(desc(schema.productImages.isPrimary), asc(schema.productImages.sortOrder));
+  const images = await db.select().from(schema.productImages).where(eq(schema.productImages.productId, p.id)).orderBy(asc(schema.productImages.sortOrder));
   const inventory = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.productId, p.id));
-  return { ...p, category, brand, images, inventory, variants: [], lots: [], supplier: null };
+  
+  return { ...p, category, brand: brand || null, images, inventory, variants: [], lots: [], supplier: null };
 }
 
 export async function getRelatedProducts(productId: string, categoryId: string, limit = 4): Promise<ProductCardData[]> {
