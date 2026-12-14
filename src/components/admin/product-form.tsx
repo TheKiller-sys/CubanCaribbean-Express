@@ -48,10 +48,19 @@ export function ProductForm({
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="División" htmlFor="division" required>
-            <Select id="division" name="division" defaultValue={product?.division ?? "APPLIANCE"}>
+            <Input 
+              id="division" 
+              name="division" 
+              defaultValue={product?.division ?? "APPLIANCE"} 
+              list="product-division-options" 
+              placeholder="Ej. APPLIANCE, FOOD, MUEBLES..."
+            />
+            <datalist id="product-division-options">
               <option value="APPLIANCE">Electrodomésticos</option>
               <option value="FOOD">Alimentos</option>
-            </Select>
+              <option value="MUEBLES">Muebles</option>
+              <option value="ROPA">Ropa</option>
+            </datalist>
           </Field>
           <Field label="Categoría" htmlFor="categoryId" required>
             <Select id="categoryId" name="categoryId" defaultValue={product?.categoryId}>

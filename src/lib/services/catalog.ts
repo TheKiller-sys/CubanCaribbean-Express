@@ -86,10 +86,13 @@ export async function listProducts(filters: CatalogFilters) {
       categorySlug: schema.categories.slug,
       brandName: schema.brands.name,
       brandSlug: schema.brands.slug,
+      imageUrl: schema.productImages.url,
+      imageAlt: schema.productImages.alt,
     })
     .from(schema.products)
     .innerJoin(schema.categories, eq(schema.products.categoryId, schema.categories.id))
     .leftJoin(schema.brands, eq(schema.products.brandId, schema.brands.id))
+    .leftJoin(schema.productImages, and(eq(schema.productImages.productId, schema.products.id), eq(schema.productImages.isPrimary, true)))
     .where(where)
     .orderBy(...orderBy(filters.sort))
     .limit(perPage)
@@ -116,7 +119,7 @@ export async function listProducts(filters: CatalogFilters) {
     isFeatured: r.isFeatured,
     category: { name: r.categoryName, slug: r.categorySlug },
     brand: r.brandName ? { name: r.brandName, slug: r.brandSlug! } : null,
-    images: [],
+    images: r.imageUrl ? [{ url: r.imageUrl, alt: r.imageAlt }] : [],
   }));
 
   return {
@@ -137,7 +140,7 @@ export async function getProductBySlug(slug: string) {
   if (!p) return null;
   const [category] = await db.select().from(schema.categories).where(eq(schema.categories.id, p.categoryId));
   const [brand] = p.brandId ? await db.select().from(schema.brands).where(eq(schema.brands.id, p.brandId)) : [null];
-  const images = await db.select().from(schema.productImages).where(eq(schema.productImages.productId, p.id)).orderBy(asc(schema.productImages.sortOrder));
+  const images = await db.select().from(schema.productImages).where(eq(schema.productImages.productId, p.id)).orderBy(desc(schema.productImages.isPrimary), asc(schema.productImages.sortOrder));
   const inventory = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.productId, p.id));
   return { ...p, category, brand, images, inventory, variants: [], lots: [], supplier: null };
 }

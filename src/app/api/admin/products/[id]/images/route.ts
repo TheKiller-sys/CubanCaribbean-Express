@@ -33,8 +33,12 @@ export async function POST(request: Request, { params }: P) {
   try {
     const stored = await storeProductImage(p.id, file);
     const c = await requestContext();
-    const [existing] = await db.select({ c: count() }).from(schema.productImages).where(eq(schema.productImages.productId, p.id));
-    const isPrimary = existing.c === 0;
+    const existingImages = await db.select().from(schema.productImages).where(eq(schema.productImages.productId, p.id));
+    const isPrimary = existingImages.length === 0;
+    // Si por alguna razón no hay ninguna principal, forzamos esta a serlo.
+    if (!isPrimary && !existingImages.some(img => img.isPrimary)) {
+      await db.update(schema.productImages).set({ isPrimary: true }).where(eq(schema.productImages.id, existingImages[0].id));
+    }
     const img = (await db.insert(schema.productImages).values({ productId: p.id, url: stored.url, alt: p.name, isPrimary, sortOrder: existing.c }).returning())[0];
     
     await audit({ userId: user.id, actorEmail: user.email, action: "catalog.image.upload", entity: "ProductImage", entityId: img.id, metadata: { productId: p.id }, ip: c.ip, userAgent: c.userAgent });
