@@ -39,7 +39,7 @@ export async function POST(request: Request, { params }: P) {
     if (!isPrimary && !existingImages.some(img => img.isPrimary)) {
       await db.update(schema.productImages).set({ isPrimary: true }).where(eq(schema.productImages.id, existingImages[0].id));
     }
-    const img = (await db.insert(schema.productImages).values({ productId: p.id, url: stored.url, alt: p.name, isPrimary, sortOrder: existing.c }).returning())[0];
+    const img = (await db.insert(schema.productImages).values({ productId: p.id, url: stored.url, alt: p.name, isPrimary, sortOrder: existingImages.length }).returning())[0];
     
     await audit({ userId: user.id, actorEmail: user.email, action: "catalog.image.upload", entity: "ProductImage", entityId: img.id, metadata: { productId: p.id }, ip: c.ip, userAgent: c.userAgent });
     return NextResponse.json({ image: img }, { status: 201 });
