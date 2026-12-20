@@ -62,7 +62,7 @@ export const productSchema = z.object({
   sku: z.string().trim().min(2).max(64),
   slug: z.string().trim().min(2).max(160),
   name: z.string().trim().min(2).max(200),
-  division: z.enum(["APPLIANCE", "FOOD"]),
+  division: z.enum(["APPLIANCE", "FOOD", "ROPA", "BEAUTY", "TECH", "ENERGY"]),
   categoryId: z.string().min(1, "Selecciona categoría"),
   brandId: z.string().optional(),
   model: z.string().trim().max(120).optional(),

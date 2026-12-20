@@ -4,7 +4,10 @@ export const DIVISION_LABEL: Record<string, string> = {
   APPLIANCE: "Electrodomésticos",
   FOOD: "Alimentos",
   MUEBLES: "Muebles",
-  ROPA: "Ropa",
+  ROPA: "Ropa y accesorios",
+  BEAUTY: "Belleza e higiene",
+  TECH: "Tecnología",
+  ENERGY: "Energía solar",
 };
 
 export const AVAILABILITY_LABEL: Record<Availability, string> = {
