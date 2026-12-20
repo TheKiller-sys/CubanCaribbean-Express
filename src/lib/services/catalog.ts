@@ -158,10 +158,19 @@ export async function getRelatedProducts(productId: string, categoryId: string, 
       isQuoteOnly: schema.products.isQuoteOnly, isFeatured: schema.products.isFeatured,
       categoryName: schema.categories.name, categorySlug: schema.categories.slug,
       brandName: schema.brands.name, brandSlug: schema.brands.slug,
+      imageUrl: schema.productImages.url,
+      imageAlt: schema.productImages.alt,
     })
     .from(schema.products)
     .innerJoin(schema.categories, eq(schema.products.categoryId, schema.categories.id))
     .leftJoin(schema.brands, eq(schema.products.brandId, schema.brands.id))
+    .leftJoin(
+      schema.productImages,
+      and(
+        eq(schema.productImages.productId, schema.products.id),
+        eq(schema.productImages.isPrimary, true),
+      ),
+    )
     .where(and(
       eq(schema.products.categoryId, categoryId),
       eq(schema.products.isActive, true),
@@ -177,7 +186,7 @@ export async function getRelatedProducts(productId: string, categoryId: string, 
     currency: r.currency, isQuoteOnly: r.isQuoteOnly, isFeatured: r.isFeatured,
     category: { name: r.categoryName, slug: r.categorySlug },
     brand: r.brandName ? { name: r.brandName, slug: r.brandSlug! } : null,
-    images: [],
+    images: r.imageUrl ? [{ url: r.imageUrl, alt: r.imageAlt }] : [],
   }));
 }
 
