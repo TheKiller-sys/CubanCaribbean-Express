@@ -79,7 +79,7 @@ export default async function HomePage() {
 
       {featured.length > 0 && (<section className="border-y border-silver-200 bg-silver-50/60 py-20 lg:py-24"><div className="container">
         <SectionHeading eyebrow="Selección" title="Productos destacados" description="Referencias con mayor rotación comercial." />
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{featured.map((p) => <ProductCard key={p.id} product={p} />)}</div>
+        <div className="mt-12 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">{featured.map((p) => <ProductCard key={p.id} product={p} />)}</div>
       </div></section>)}
 
       <section className="bg-white py-20 lg:py-24"><div className="container">

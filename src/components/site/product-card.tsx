@@ -38,46 +38,46 @@ export function ProductCard({
           </div>
         )}
         <span className="absolute left-3 top-3">
-          <Badge tone="neutral" className="bg-white/90 backdrop-blur">
+          <Badge tone="neutral" className="bg-white/90 text-[0.625rem] backdrop-blur sm:text-xs">
             {DIVISION_LABEL[product.division]}
           </Badge>
         </span>
       </Link>
 
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
           <p className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-silver-500">
             {product.brand?.name ?? product.category.name}
           </p>
-          <Badge tone={AVAILABILITY_TONE[product.availability]} dot>
+          <Badge tone={AVAILABILITY_TONE[product.availability]} dot className="text-[0.625rem] sm:text-xs">
             {AVAILABILITY_LABEL[product.availability]}
           </Badge>
         </div>
 
-        <h3 className="mt-1.5 text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em] text-navy-900">
+        <h3 className="mt-1.5 text-sm font-semibold leading-snug tracking-[-0.01em] text-navy-900 sm:text-[0.9375rem]">
           <Link href={`/productos/${product.slug}`} className="hover:text-electric-700">
             {product.name}
           </Link>
         </h3>
-        <p className="mt-1.5 line-clamp-2 text-[0.8125rem] leading-relaxed text-silver-600">
+        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-silver-600 sm:text-[0.8125rem]">
           {product.shortDescription}
         </p>
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-4">
           <div>
-            <p className="text-[0.6875rem] uppercase tracking-[0.1em] text-silver-500">
+            <p className="text-[0.625rem] uppercase tracking-[0.1em] text-silver-500 sm:text-[0.6875rem]">
               {product.isQuoteOnly ? "Precio" : "Desde"}
             </p>
-            <p className="text-[0.9375rem] font-semibold text-navy-900">
+            <p className="text-sm font-semibold text-navy-900 sm:text-[0.9375rem]">
               {product.isQuoteOnly ? "Bajo cotización" : formatMoney(product.priceCents, product.currency)}
             </p>
           </div>
           <Link
             href={`/productos/${product.slug}`}
             aria-label={`Ver ${product.name}`}
-            className="flex h-9 w-9 items-center justify-center rounded-md border border-silver-300 text-navy-700 transition-colors group-hover:border-navy-900 group-hover:bg-navy-900 group-hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-silver-300 text-navy-700 transition-colors group-hover:border-navy-900 group-hover:bg-navy-900 group-hover:text-white sm:h-9 sm:w-9"
           >
-            <ArrowUpRight className="h-4 w-4" />
+            <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </Link>
         </div>
       </div>
