@@ -44,8 +44,8 @@ export const env = {
     secure: (read("SMTP_SECURE") ?? "false") === "true",
     user: read("SMTP_USER"),
     password: read("SMTP_PASSWORD"),
-    from: read("MAIL_FROM") ?? "no-reply@cubancaribbean.example",
-    salesInbox: read("MAIL_SALES_INBOX") ?? "ventas@cubancaribbean.example",
+    from: read("MAIL_FROM") ?? "no-reply@cubancaribbean.com",
+    salesInbox: read("MAIL_SALES_INBOX") ?? "ventas@cubancaribbean.com",
   },
   captcha: {
     provider: (read("CAPTCHA_PROVIDER") ?? "none") as "none" | "turnstile" | "hcaptcha",
@@ -59,7 +59,7 @@ export const env = {
  */
 export const company = {
   legalName: read("NEXT_PUBLIC_COMPANY_LEGAL_NAME") ?? "CubanCaribbean Express",
-  email: read("NEXT_PUBLIC_COMPANY_EMAIL") ?? "contacto@cubancaribbean.example",
+  email: read("NEXT_PUBLIC_COMPANY_EMAIL") ?? "contacto@cubancaribbean.com",
   phone: read("NEXT_PUBLIC_COMPANY_PHONE") ?? "+00 000 000 000",
   address: read("NEXT_PUBLIC_COMPANY_ADDRESS") ?? "Dirección pendiente de verificación",
   taxId: read("NEXT_PUBLIC_COMPANY_TAX_ID") ?? "",
